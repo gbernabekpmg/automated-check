@@ -1,0 +1,21 @@
+# Ambiente Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Documenti usati per i test
+References/
+
+# Documenti potenzialmente sensibili
+*.p7m
+
+# Output e anteprime
+anteprime_documenti.txt
+
+# File temporanei
+*.tmp
+~$*
+
+# IDE
+.vscode/
