@@ -257,8 +257,10 @@ const live=()=>S.docs.filter(d=>!d.dup);
 const baseName=n=>n.split('/').pop().toLowerCase().replace(/(\.p7m)+$/,'').replace(/\.pdf$/,'').trim();
 function markDups(){
  const g={};for(const d of S.docs){d.dup=false;(g[baseName(d.name)]=g[baseName(d.name)]||[]).push(d)}
- for(const k in g){const L=g[k];if(L.length<2)continue;const signed=L.find(d=>/\.p7m$/i.test(d.name))||L.find(d=>d.sigs.length);if(!signed)continue;
-  for(const d of L)if(d!==signed&&!/\.p7m$/i.test(d.name)){d.dup=signed.name.split('/').pop();d.tipo=signed.tipo||d.tipo}}
+ /* originale: 1) busta CMS effettiva 2) firme rilevate; l'estensione .p7m vale solo finché il formato non è noto */
+ const env=d=>d.fmt?d.fmt==='cms'||d.fmt==='cms64':/\.p7m$/i.test(d.name),sgd=d=>d.sigs.some(s=>s.kind!=='Marca temporale'),ok=d=>d.state!=='errore';
+ for(const k in g){const L=g[k];if(L.length<2)continue;const signed=L.find(d=>env(d)&&ok(d))||L.find(d=>sgd(d)&&ok(d));if(!signed)continue;
+  for(const d of L)if(d!==signed&&!env(d)&&(env(signed)||!sgd(d))){d.dup=signed.name.split('/').pop();d.tipo=signed.tipo||d.tipo}}
 }
 
 /* ---------- DER / CMS ---------- */
@@ -322,6 +324,25 @@ async function pades(b){
  return out;
 }
 const isPdf=b=>b[0]!==0x30&&latin1(b.subarray(0,1024)).includes('%PDF');
+/* formato effettivo dai primi byte: prevale sull'estensione nella scelta del parser */
+const mg=(b,o,...v)=>v.every((x,i)=>b[o+i]===x);
+function sniff(b){
+ if(isPdf(b))return'pdf';
+ if(b[0]===0x30)for(let o=2;o<8;o++)if(mg(b,o,0x06,0x09,0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x07))return'cms';
+ if(mg(b,0,0xff,0xd8,0xff))return'jpeg';
+ if(mg(b,0,0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))return'png';
+ if(mg(b,0,0x49,0x49,0x2a,0)||mg(b,0,0x4d,0x4d,0,0x2a))return'tiff';
+ if(mg(b,0,0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1)||mg(b,0,0x7b,0x5c,0x72,0x74,0x66))return'office';
+ if(mg(b,0,0x50,0x4b,0x03,0x04))return/\[Content_Types\]\.xml|word\/|xl\/|ppt\/|opendocument/.test(latin1(b.subarray(0,65536)))?'office':'zip';
+ if(/^MI[A-Za-z0-9+\/]{6}/.test(new TextDecoder().decode(b.subarray(0,256)).replace(/-----[^-]+-----/g,'').replace(/\s+/g,'')))return'cms64';
+ return'altro';
+}
+const FMTN={pdf:'PDF',cms:'busta P7M',cms64:'busta P7M',jpeg:'JPEG',png:'PNG',tiff:'TIFF',office:'Office (DOCX/XLSX/DOC/XLS/ODF/RTF)',zip:'ZIP',altro:'non riconosciuto'};
+const MSG={p7pdf:'Estensione .p7m ma contenuto effettivo PDF. Documento analizzato come PDF; verificare la tipologia di firma digitale.',
+ img:'Documento in formato immagine/scansione. Il contenuto non è verificabile automaticamente: effettuare controllo manuale.',
+ off:'Formato documentale non ammesso. Richiedere integrazione in formato PDF o P7M.',
+ unk:'Formato non riconosciuto. Verificare manualmente il documento e valutare se richiedere integrazione.',
+ det:'Busta P7M senza documento incorporato (firma detached). Verificare manualmente e valutare se richiedere il documento firmato.'};
 
 /* ---------- lettura documenti ---------- */
 
@@ -340,18 +361,25 @@ async function ingest(file){
  S.docs.push(d);renderDocs();
  try{
   let b=new Uint8Array(await file.arrayBuffer()),nm=file.name;
-  if(/^image\//.test(file.type)){d.blob=file;d.scan=true;d.state='pronto';return}
-  for(let g=0;g<4&&!isPdf(b)&&(/\.p7m$/i.test(nm)||b[0]===0x30);g++){
-   if(b[0]!==0x30){const t=new TextDecoder().decode(b).replace(/-----[^-]+-----/g,'').replace(/\s+/g,'');b=Uint8Array.from(atob(t),c=>c.charCodeAt(0))}
-   const r=await cades(b);d.sigs.push(...r.sigs);if(!r.content)break;b=r.content;nm=nm.replace(/\.p7m$/i,'');
+  d.ext=(/\.([^./]+)$/.exec(file.name)||[,''])[1].toLowerCase();let f=d.fmt=sniff(b),det=false;
+  if(d.ext==='p7m'&&f==='pdf')d.warn=MSG.p7pdf;
+  for(let g=0;g<4&&(f==='cms'||f==='cms64');g++){
+   if(f==='cms64'){const t=new TextDecoder().decode(b).replace(/-----[^-]+-----/g,'').replace(/\s+/g,'');b=Uint8Array.from(atob(t),c=>c.charCodeAt(0))}
+   const r=await cades(b);d.sigs.push(...r.sigs);if(!r.content){det=true;break}b=r.content;nm=nm.replace(/\.p7m$/i,'');f=d.pfmt=sniff(b);
   }
-  if(isPdf(b)){d.sigs.push(...await pades(b));await readPdf(d,b);d.state='pronto'}
-  else{d.state='errore';d.err='formato non leggibile (servono PDF, .p7m o immagini)'}
+  /* firme CAdES già in d.sigs: restano anche se il contenuto non è PDF */
+  const inb=d.pfmt?'Busta P7M letta (firme conservate), contenuto '+FMTN[f]+'. ':'';
+  const vm=m=>{d.chk='VERIFICA_MANUALE';d.chkMsg=m;d.scan=true;d.state='pronto'};
+  if(f==='pdf'){d.sigs.push(...await pades(b));await readPdf(d,b);d.state='pronto'}
+  else if(det)vm(MSG.det);
+  else if(f==='jpeg'||f==='png'||f==='tiff'){d.blob=d.pfmt?new Blob([b]):file;vm(inb+MSG.img)}
+  else if(f==='office'){d.chk='INTEGRAZIONE_RICHIESTA';d.state='errore';d.err=inb+MSG.off+(d.pfmt?' Il documento firmato deve essere un PDF.':'')}
+  else vm(inb+MSG.unk)
  }catch(e){d.state='errore';d.err='lettura non riuscita: '+(e.message||e)}
  finally{if(d.state==='pronto'){d.tipo=classify(d);d.state='letto'}markDups();renderDocs();autoFill()}
 }
 async function addFiles(list){
- const fs=[...list].filter(f=>/\.(pdf|p7m|jpe?g|png)$/i.test(f.name));
+ const fs=[...list].filter(f=>/\.(pdf|p7m|jpe?g|png|tiff?|docx?|xlsx?|odt|ods|rtf)$/i.test(f.name));
  if(!fs.length){st('Nessun PDF, .p7m o immagine tra i file scelti.');return}
  st('Lettura di '+fs.length+' file…');for(const f of fs)await ingest(f);st(fs.length+' file letti: controlla il tipo proposto per ogni documento, poi scarica la checklist.');
 }
@@ -570,11 +598,13 @@ function renderDocs(){
   else if(d.state==='errore')tags.push(el('span',{class:'tag bad'},d.err));
   else{
    if(d.pages)tags.push(el('span',{},d.pages+' pag.'));
-   if(/\.p7m$/i.test(nm))tags.push(el('span',{class:'tag'},'.p7m'));
+   if(d.warn)tags.push(el('span',{class:'tag scan',title:d.warn},'.p7m con contenuto PDF: verificare tipo di firma'));
+   else if(/\.p7m$/i.test(nm))tags.push(el('span',{class:'tag'},'.p7m'));
    const sg=d.sigs.filter(s=>s.kind!=='Marca temporale');
    if(sg.some(s=>s.ok===false))tags.push(el('span',{class:'tag bad'},'firma non valida'));
    else if(sg.length)tags.push(el('span',{class:'tag sig'},sg.length===1?'firmato':sg.length+' firme'));
-   if(d.scan)tags.push(el('span',{class:'tag scan'},'scansione'));
+   if(d.chk)tags.push(el('span',{class:'tag scan',title:d.chk},d.chkMsg));
+   else if(d.scan)tags.push(el('span',{class:'tag scan'},'scansione'));
    if(d.dup)tags.push(el('span',{class:'tag cp',title:'Copia di '+d.dup},'copia del .p7m · non conteggiata'));
   }
   return el('div',{class:'f'+(d.dup?' dup':'')},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags)),sel,
