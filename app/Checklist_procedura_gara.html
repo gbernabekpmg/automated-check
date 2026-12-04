@@ -342,7 +342,9 @@ const MSG={p7pdf:'Estensione .p7m ma contenuto effettivo PDF. Documento analizza
  img:'Documento in formato immagine/scansione. Il contenuto non è verificabile automaticamente: effettuare controllo manuale.',
  off:'Formato documentale non ammesso. Richiedere integrazione in formato PDF o P7M.',
  unk:'Formato non riconosciuto. Verificare manualmente il documento e valutare se richiedere integrazione.',
- det:'Busta P7M senza documento incorporato (firma detached). Verificare manualmente e valutare se richiedere il documento firmato.'};
+ det:'Busta P7M senza documento incorporato (firma detached). Verificare manualmente e valutare se richiedere il documento firmato.',
+ acc:'Il browser non è riuscito ad accedere al file selezionato. Ricaricare il documento. Se il problema persiste, renderlo disponibile offline in OneDrive e riprovare.',
+ sigf:'Documento leggibile; verifica automatica della firma non riuscita. Verificare manualmente la firma digitale.'};
 
 /* ---------- lettura documenti ---------- */
 
@@ -356,12 +358,16 @@ async function readPdf(d,b){
  d.text=parts.join('\n');d.head=parts.slice(0,2).join('\n').slice(0,2500);d.scan=d.text.replace(/\s+/g,'').length<30*pdf.numPages;
  try{pdf.destroy()}catch(e){}
 }
-async function ingest(file){
+async function ingest(file,pre){
  const d={id:Math.random().toString(36).slice(2),name:file.webkitRelativePath||file.name,sigs:[],text:'',head:'',state:'lettura',tipo:''};
  S.docs.push(d);renderDocs();
+ const vm=m=>{d.chk='VERIFICA_MANUALE';d.chkMsg=m;d.scan=true;d.state='pronto'};
  try{
-  let b=new Uint8Array(await file.arrayBuffer()),nm=file.name;
-  d.ext=(/\.([^./]+)$/.exec(file.name)||[,''])[1].toLowerCase();let f=d.fmt=sniff(b),det=false;
+  d.ext=(/\.([^./]+)$/.exec(file.name)||[,''])[1].toLowerCase();
+  /* byte già letti da addFiles (pre) oppure letti ora; un errore di accesso al file non rende il documento assente */
+  const rb=pre||await rdBytes(file);
+  if(!(rb instanceof Uint8Array)){if(/^Not(Found|Readable)Error$/.test(rb&&rb.name)){d.fmt='non_accessibile';d.accErr=rb.name;console.warn('ingest: accesso al file non riuscito ('+rb.name+'): '+d.name);vm(MSG.acc);return}throw rb}
+  let b=rb,nm=file.name,f=d.fmt=sniff(b),det=false;
   if(d.ext==='p7m'&&f==='pdf')d.warn=MSG.p7pdf;
   for(let g=0;g<4&&(f==='cms'||f==='cms64');g++){
    if(f==='cms64'){const t=new TextDecoder().decode(b).replace(/-----[^-]+-----/g,'').replace(/\s+/g,'');b=Uint8Array.from(atob(t),c=>c.charCodeAt(0))}
@@ -369,8 +375,10 @@ async function ingest(file){
   }
   /* firme CAdES già in d.sigs: restano anche se il contenuto non è PDF */
   const inb=d.pfmt?'Busta P7M letta (firme conservate), contenuto '+FMTN[f]+'. ':'';
-  const vm=m=>{d.chk='VERIFICA_MANUALE';d.chkMsg=m;d.scan=true;d.state='pronto'};
-  if(f==='pdf'){d.sigs.push(...await pades(b));await readPdf(d,b);d.state='pronto'}
+  if(f==='pdf'){
+   /* un errore nella sola verifica PAdES non interrompe la lettura del documento */
+   try{d.sigs.push(...await pades(b))}catch(e){d.sigChk='DA_VERIFICARE';d.sigMsg=MSG.sigf;console.warn('ingest: verifica PAdES non riuscita: '+d.name,e)}
+   await readPdf(d,b);d.state='pronto'}
   else if(det)vm(MSG.det);
   else if(f==='jpeg'||f==='png'||f==='tiff'){d.blob=d.pfmt?new Blob([b]):file;vm(inb+MSG.img)}
   else if(f==='office'){d.chk='INTEGRAZIONE_RICHIESTA';d.state='errore';d.err=inb+MSG.off+(d.pfmt?' Il documento firmato deve essere un PDF.':'')}
@@ -378,10 +386,18 @@ async function ingest(file){
  }catch(e){d.state='errore';d.err='lettura non riuscita: '+(e.message||e)}
  finally{if(d.state==='pronto'){d.tipo=classify(d);d.state='letto'}markDups();renderDocs();autoFill()}
 }
+const rdBytes=f=>f.arrayBuffer().then(x=>new Uint8Array(x),e=>e||Error('lettura non riuscita'));
 async function addFiles(list){
  const fs=[...list].filter(f=>/\.(pdf|p7m|jpe?g|png|tiff?|docx?|xlsx?|odt|ods|rtf)$/i.test(f.name));
  if(!fs.length){st('Nessun PDF, .p7m o immagine tra i file scelti.');return}
- st('Lettura di '+fs.length+' file…');for(const f of fs)await ingest(f);st(fs.length+' file letti: controlla il tipo proposto per ogni documento, poi scarica la checklist.');
+ st('Lettura di '+fs.length+' file…');
+ /* byte letti subito dopo la selezione (file OneDrive/SharePoint: il riferimento al file può non restare valido a lungo).
+    Lotto fino a 200 MB: tutto subito; oltre: lettura anticipata a finestra di 64 MB, nell'ordine dei documenti */
+ const tot=fs.reduce((s,f)=>s+f.size,0),WIN=tot<=200*2**20?Infinity:64*2**20,P=[];let j=0,mem=0;
+ const pre=()=>{while(j<fs.length&&(mem===0||mem+fs[j].size<=WIN)){mem+=fs[j].size;P[j]=rdBytes(fs[j]);j++}};
+ pre();
+ for(let i=0;i<fs.length;i++){if(!P[i])pre();const r=await P[i];P[i]=null;mem-=fs[i].size;pre();await ingest(fs[i],r)}
+ st(fs.length+' file letti: controlla il tipo proposto per ogni documento, poi scarica la checklist.');
 }
 function walk(entry,out){return new Promise(res=>{
  if(entry.isFile)entry.file(f=>{out.push(f);res()},()=>res());
@@ -603,6 +619,7 @@ function renderDocs(){
    const sg=d.sigs.filter(s=>s.kind!=='Marca temporale');
    if(sg.some(s=>s.ok===false))tags.push(el('span',{class:'tag bad'},'firma non valida'));
    else if(sg.length)tags.push(el('span',{class:'tag sig'},sg.length===1?'firmato':sg.length+' firme'));
+   if(d.sigChk)tags.push(el('span',{class:'tag scan',title:d.sigChk},d.sigMsg));
    if(d.chk)tags.push(el('span',{class:'tag scan',title:d.chk},d.chkMsg));
    else if(d.scan)tags.push(el('span',{class:'tag scan'},'scansione'));
    if(d.dup)tags.push(el('span',{class:'tag cp',title:'Copia di '+d.dup},'copia del .p7m · non conteggiata'));
