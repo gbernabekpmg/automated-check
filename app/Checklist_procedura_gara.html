@@ -102,7 +102,7 @@ button.pri{background:var(--blu);color:#fff;border-color:var(--blu)}button.pri:h
     </section>
   </div>
   <section class="card" aria-labelledby="h3p">
-    <div class="ch"><h2 id="h3p"><span class="num">3</span>Documenti caricati <span id="nDoc" class="tag"></span></h2><button class="sm hide" id="retryAll" style="margin-left:auto">Riprova file non accessibili</button><button class="sm" id="reset">Svuota</button></div>
+    <div class="ch"><h2 id="h3p"><span class="num">3</span>Documenti caricati <span id="nDoc" class="tag"></span></h2><button class="sm" id="reset">Svuota</button></div>
     <div class="list" id="list"><div class="empty">Nessun documento caricato</div></div>
     <div class="status" id="st" aria-live="polite"></div>
     <button class="dl" id="dl" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Scarica la check-list</button>
@@ -344,8 +344,7 @@ const MSG={p7pdf:'Estensione .p7m ma contenuto effettivo PDF. Documento analizza
  unk:'Formato non riconosciuto. Verificare manualmente il documento e valutare se richiedere integrazione.',
  det:'Busta P7M senza documento incorporato (firma detached). Verificare manualmente e valutare se richiedere il documento firmato.',
  acc:'Il browser non è riuscito ad accedere al file selezionato. Ricaricare il documento. Se il problema persiste, renderlo disponibile offline in OneDrive e riprovare.',
- sigf:'Documento leggibile; verifica automatica della firma non riuscita. Verificare manualmente la firma digitale.',
- gone:'Il file non è più accessibile. Selezionarlo nuovamente.'};
+ sigf:'Documento leggibile; verifica automatica della firma non riuscita. Verificare manualmente la firma digitale.'};
 
 /* ---------- lettura documenti ---------- */
 
@@ -359,12 +358,9 @@ async function readPdf(d,b){
  d.text=parts.join('\n');d.head=parts.slice(0,2).join('\n').slice(0,2500);d.scan=d.text.replace(/\s+/g,'').length<30*pdf.numPages;
  try{pdf.destroy()}catch(e){}
 }
-async function ingest(file,pre,old){
- /* old: record esistente da rileggere (Riprova lettura), aggiornato sul posto senza duplicati */
- const d=old||{id:Math.random().toString(36).slice(2),name:file.webkitRelativePath||file.name};
- if(old)for(const k of Object.keys(d))if(k!=='id'&&k!=='name')delete d[k];
- Object.assign(d,{sigs:[],text:'',head:'',state:'lettura',tipo:'',file});
- if(!old)S.docs.push(d);renderDocs();
+async function ingest(file,pre){
+ const d={id:Math.random().toString(36).slice(2),name:file.webkitRelativePath||file.name,sigs:[],text:'',head:'',state:'lettura',tipo:''};
+ S.docs.push(d);renderDocs();
  const vm=m=>{d.chk='VERIFICA_MANUALE';d.chkMsg=m;d.scan=true;d.state='pronto'};
  try{
   d.ext=(/\.([^./]+)$/.exec(file.name)||[,''])[1].toLowerCase();
@@ -393,16 +389,6 @@ async function ingest(file,pre,old){
 /* lettura dei byte; solo per NotFoundError/NotReadableError (tipici di OneDrive) altri 2 tentativi dopo ~0,5 s e ~1,5 s */
 const accErr=e=>/^Not(Found|Readable)Error$/.test(e&&e.name);
 const rdBytes=async f=>{let e;for(const ms of[0,500,1500]){if(ms)await new Promise(r=>setTimeout(r,ms));try{return new Uint8Array(await f.arrayBuffer())}catch(x){e=x||Error('lettura non riuscita');if(!accErr(e))return e}}return e};
-let RETRY=false;
-async function retryDocs(L){
- L=L.filter(d=>d.accErr&&S.docs.includes(d));if(RETRY||!L.length)return;RETRY=true;let ok=0;
- try{st('Nuovo tentativo di lettura di '+L.length+' file…');
-  for(const d of L){const r=d.file?await rdBytes(d.file):Error('file');
-   if(r instanceof Uint8Array){await ingest(d.file,r,d);ok++}
-   else{d.accErr=accErr(r)?r.name:d.accErr;d.chkMsg=MSG.gone;console.warn('retry: file ancora non accessibile ('+(r&&r.name)+'): '+d.name);renderDocs()}}
-  st(ok+' file letti al nuovo tentativo'+(L.length-ok?', '+(L.length-ok)+' ancora non accessibil'+(L.length-ok===1?'e':'i')+': selezionarl'+(L.length-ok===1?'o':'i')+' nuovamente':'')+'.')}
- finally{RETRY=false}
-}
 async function addFiles(list){
  const fs=[...list].filter(f=>/\.(pdf|p7m|jpe?g|png|tiff?|docx?|xlsx?|odt|ods|rtf)$/i.test(f.name));
  if(!fs.length){st('Nessun PDF, .p7m o immagine tra i file scelti.');return}
@@ -415,9 +401,9 @@ async function addFiles(list){
  for(let i=0;i<fs.length;i++){if(!P[i])pre();const r=await P[i];P[i]=null;mem-=fs[i].size;pre();await ingest(fs[i],r)}
  st(fs.length+' file letti: controlla il tipo proposto per ogni documento, poi scarica la checklist.');
 }
-function walk(entry,out){return new Promise(res=>{
- if(entry.isFile)entry.file(f=>{out.push(f);res()},()=>res());
- else if(entry.isDirectory){const r=entry.createReader(),all=[];const next=()=>r.readEntries(async es=>{if(!es.length){for(const e of all)await walk(e,out);res()}else{all.push(...es);next()}},()=>res());next()}
+function walk(entry,out,ko={f:0,d:0}){return new Promise(res=>{
+ if(entry.isFile)entry.file(f=>{out.push(f);res()},()=>{ko.f++;res()});
+ else if(entry.isDirectory){const r=entry.createReader(),all=[];const next=()=>r.readEntries(async es=>{if(!es.length){for(const e of all)await walk(e,out,ko);res()}else{all.push(...es);next()}},()=>{ko.d++;res()});next()}
  else res()})}
 
 
@@ -620,7 +606,7 @@ function verify(){
 
 /* ---------- lista documenti ---------- */
 function renderDocs(){
- const l=$('#list');$('#retryAll').classList.toggle('hide',!S.docs.some(d=>d.accErr));
+ const l=$('#list');
  if(!S.docs.length){l.replaceChildren(el('div',{class:'empty'},'Nessun documento caricato'));$('#nDoc').textContent='';$('#dl').disabled=true;return}
  l.replaceChildren(...S.docs.map(d=>{
   const sel=el('select',{'aria-label':'Tipo di documento: '+d.name,class:d.tipo?'':'unk',onchange:e=>{d.tipo=e.target.value;e.target.className=d.tipo?'':'unk';markDups();identify()}},...TIPI.map(([v,t])=>{const o=el('option',{value:v},t);if(v===(d.tipo||''))o.selected=true;return o}));
@@ -640,7 +626,7 @@ function renderDocs(){
    else if(d.scan)tags.push(el('span',{class:'tag scan'},'scansione'));
    if(d.dup)tags.push(el('span',{class:'tag cp',title:'Copia di '+d.dup},'copia del .p7m · non conteggiata'));
   }
-  return el('div',{class:'f'+(d.dup?' dup':'')},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags,d.accErr?el('button',{class:'sm',onclick:()=>retryDocs([d])},'Riprova lettura'):null)),sel,
+  return el('div',{class:'f'+(d.dup?' dup':'')},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags)),sel,
    el('button',{class:'x','aria-label':'Rimuovi '+nm,title:'Rimuovi',onclick:()=>{S.docs=S.docs.filter(x=>x!==d);markDups();renderDocs();identify()}},'✕'));
  }));
  const n=live().length,c=S.docs.length-n;$('#nDoc').textContent=n+(c?' + '+c+' copie':'');
@@ -780,10 +766,20 @@ $('#pickF').onclick=e=>{e.stopPropagation();$('#fF').click()};$('#pickD').onclic
 $('#drop').addEventListener('click',()=>$('#fF').click());$('#drop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#fF').click()}});
 $('#fF').onchange=e=>{addFiles(e.target.files);e.target.value=''};$('#fD').onchange=e=>{addFiles(e.target.files);e.target.value=''};
 const dz=$('#drop');
-dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
-dz.addEventListener('drop',async e=>{e.preventDefault();dz.classList.remove('over');const its=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
- if(its.length){const out=[];for(const it of its)await walk(it,out);addFiles(out)}else addFiles(e.dataTransfer.files)});
-$('#retryAll').onclick=()=>retryDocs(S.docs.filter(d=>d.accErr));
+/* trascinamento: contatore enter/leave per non far sfarfallare lo stato sui figli del box; drop fuori dal box ignorato (il browser non apre il file al posto dell'app) */
+let dzN=0;const dzOff=()=>{dzN=0;dz.classList.remove('over')};
+dz.addEventListener('dragenter',e=>{e.preventDefault();dzN++;dz.classList.add('over')});
+dz.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>{if(--dzN<=0)dzOff()});
+for(const t of['dragover','drop'])document.addEventListener(t,e=>{e.preventDefault();if(t==='drop')dzOff()});
+dz.addEventListener('drop',async e=>{e.preventDefault();dzOff();
+ /* copia sincrona prima di qualsiasi await: dopo l'evento il DataTransfer viene svuotato */
+ const files=[...e.dataTransfer.files],its=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+ const out=[],ko={f:0,d:0};for(const it of its)await walk(it,out,ko);
+ /* walk() mantiene il supporto alle cartelle; i file trascinati direttamente non ottenuti da walk() arrivano da dataTransfer.files, senza duplicati */
+ const k=f=>f.name+'|'+f.size+'|'+f.lastModified,seen=new Set(out.map(k));for(const f of files)if(!seen.has(k(f))){seen.add(k(f));out.push(f)}
+ await addFiles(out);
+ if(ko.d||(ko.f&&its.some(x=>x.isDirectory)))st('Una o più cartelle trascinate non sono leggibili dal browser: usa il pulsante «Scegli cartella».'+(out.length?' '+$('#st').textContent:''))});
 $('#reset').onclick=()=>{S={docs:[]};for(const k of['asst','cup','cig','ogg'])$('#'+k).value='';$('#dnshNA').checked=false;for(const k in man)delete man[k];renderDocs();$('#ver').replaceChildren(el('span',{class:'s'},'I campi si compilano da soli leggendo i documenti e l\'elenco di riferimento. Puoi sempre correggerli.'));st('')};
 for(const k of['asst','cup','cig','ogg'])$('#'+k).addEventListener('input',()=>{man[k]=$('#'+k).value.trim()!=='';if(k==='cup'||k==='cig')fromRef();verify()});
 $('#dnshNA').addEventListener('change',()=>verify());
