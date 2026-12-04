@@ -1,0 +1,25 @@
+CHECK-LIST "PROCEDURA DI AGGIUDICAZIONE" - PNRR M6
+==================================================
+
+CONTENUTO DELLA CARTELLA
+- Checklist_procedura_gara.html     l'app (doppio clic per aprirla)
+- Elenco_CUP_CIG_Piemonte.xlsx      elenco di riferimento CUP/CIG/azienda/linea/RUP
+- Controlli_app_checklist_gara.pdf  tutti i controlli che fa l'app
+- Checklist_procedura_pulita.xlsx   check-list vuota (stesso formato dell'output)
+
+AVVIO
+1. Tasto destro sullo zip > "Estrai tutto..." (non aprire l'app dentro lo zip).
+2. Doppio clic su "Checklist_procedura_gara.html" (Chrome o Edge).
+   Non serve internet: i documenti non escono dal computer.
+
+USO
+1. Trascina i documenti della procedura (PDF, .p7m, scansioni) o la cartella.
+   Le copie .pdf dei file .p7m vengono riconosciute e non conteggiate.
+2. CUP, CIG, azienda e oggetto si compilano da soli: leggi gli avvisi (!).
+3. Controlla il tipo proposto per ogni file e correggilo dal menu se serve.
+4. Spunta "DNSH non applicabile" solo se non e' gia' scritto nell'attestazione DNSH.
+5. "Scarica la check-list": il file Excel finisce in Download (una pagina A4).
+
+ELENCO DI RIFERIMENTO
+- Per aggiornarlo: modifica Elenco_CUP_CIG_Piemonte.xlsx e caricalo con
+  "Carica il tuo elenco CUP/CIG". Resta salvato.
