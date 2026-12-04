@@ -102,7 +102,7 @@ button.pri{background:var(--blu);color:#fff;border-color:var(--blu)}button.pri:h
     </section>
   </div>
   <section class="card" aria-labelledby="h3p">
-    <div class="ch"><h2 id="h3p"><span class="num">3</span>Documenti caricati <span id="nDoc" class="tag"></span></h2><button class="sm" id="reset">Svuota</button></div>
+    <div class="ch"><h2 id="h3p"><span class="num">3</span>Documenti caricati <span id="nDoc" class="tag"></span></h2><button class="sm hide" id="retryAll" style="margin-left:auto">Riprova file non accessibili</button><button class="sm" id="reset">Svuota</button></div>
     <div class="list" id="list"><div class="empty">Nessun documento caricato</div></div>
     <div class="status" id="st" aria-live="polite"></div>
     <button class="dl" id="dl" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Scarica la check-list</button>
@@ -344,7 +344,8 @@ const MSG={p7pdf:'Estensione .p7m ma contenuto effettivo PDF. Documento analizza
  unk:'Formato non riconosciuto. Verificare manualmente il documento e valutare se richiedere integrazione.',
  det:'Busta P7M senza documento incorporato (firma detached). Verificare manualmente e valutare se richiedere il documento firmato.',
  acc:'Il browser non è riuscito ad accedere al file selezionato. Ricaricare il documento. Se il problema persiste, renderlo disponibile offline in OneDrive e riprovare.',
- sigf:'Documento leggibile; verifica automatica della firma non riuscita. Verificare manualmente la firma digitale.'};
+ sigf:'Documento leggibile; verifica automatica della firma non riuscita. Verificare manualmente la firma digitale.',
+ gone:'Il file non è più accessibile. Selezionarlo nuovamente.'};
 
 /* ---------- lettura documenti ---------- */
 
@@ -358,9 +359,12 @@ async function readPdf(d,b){
  d.text=parts.join('\n');d.head=parts.slice(0,2).join('\n').slice(0,2500);d.scan=d.text.replace(/\s+/g,'').length<30*pdf.numPages;
  try{pdf.destroy()}catch(e){}
 }
-async function ingest(file,pre){
- const d={id:Math.random().toString(36).slice(2),name:file.webkitRelativePath||file.name,sigs:[],text:'',head:'',state:'lettura',tipo:''};
- S.docs.push(d);renderDocs();
+async function ingest(file,pre,old){
+ /* old: record esistente da rileggere (Riprova lettura), aggiornato sul posto senza duplicati */
+ const d=old||{id:Math.random().toString(36).slice(2),name:file.webkitRelativePath||file.name};
+ if(old)for(const k of Object.keys(d))if(k!=='id'&&k!=='name')delete d[k];
+ Object.assign(d,{sigs:[],text:'',head:'',state:'lettura',tipo:'',file});
+ if(!old)S.docs.push(d);renderDocs();
  const vm=m=>{d.chk='VERIFICA_MANUALE';d.chkMsg=m;d.scan=true;d.state='pronto'};
  try{
   d.ext=(/\.([^./]+)$/.exec(file.name)||[,''])[1].toLowerCase();
@@ -386,7 +390,19 @@ async function ingest(file,pre){
  }catch(e){d.state='errore';d.err='lettura non riuscita: '+(e.message||e)}
  finally{if(d.state==='pronto'){d.tipo=classify(d);d.state='letto'}markDups();renderDocs();autoFill()}
 }
-const rdBytes=f=>f.arrayBuffer().then(x=>new Uint8Array(x),e=>e||Error('lettura non riuscita'));
+/* lettura dei byte; solo per NotFoundError/NotReadableError (tipici di OneDrive) altri 2 tentativi dopo ~0,5 s e ~1,5 s */
+const accErr=e=>/^Not(Found|Readable)Error$/.test(e&&e.name);
+const rdBytes=async f=>{let e;for(const ms of[0,500,1500]){if(ms)await new Promise(r=>setTimeout(r,ms));try{return new Uint8Array(await f.arrayBuffer())}catch(x){e=x||Error('lettura non riuscita');if(!accErr(e))return e}}return e};
+let RETRY=false;
+async function retryDocs(L){
+ L=L.filter(d=>d.accErr&&S.docs.includes(d));if(RETRY||!L.length)return;RETRY=true;let ok=0;
+ try{st('Nuovo tentativo di lettura di '+L.length+' file…');
+  for(const d of L){const r=d.file?await rdBytes(d.file):Error('file');
+   if(r instanceof Uint8Array){await ingest(d.file,r,d);ok++}
+   else{d.accErr=accErr(r)?r.name:d.accErr;d.chkMsg=MSG.gone;console.warn('retry: file ancora non accessibile ('+(r&&r.name)+'): '+d.name);renderDocs()}}
+  st(ok+' file letti al nuovo tentativo'+(L.length-ok?', '+(L.length-ok)+' ancora non accessibil'+(L.length-ok===1?'e':'i')+': selezionarl'+(L.length-ok===1?'o':'i')+' nuovamente':'')+'.')}
+ finally{RETRY=false}
+}
 async function addFiles(list){
  const fs=[...list].filter(f=>/\.(pdf|p7m|jpe?g|png|tiff?|docx?|xlsx?|odt|ods|rtf)$/i.test(f.name));
  if(!fs.length){st('Nessun PDF, .p7m o immagine tra i file scelti.');return}
@@ -604,7 +620,7 @@ function verify(){
 
 /* ---------- lista documenti ---------- */
 function renderDocs(){
- const l=$('#list');
+ const l=$('#list');$('#retryAll').classList.toggle('hide',!S.docs.some(d=>d.accErr));
  if(!S.docs.length){l.replaceChildren(el('div',{class:'empty'},'Nessun documento caricato'));$('#nDoc').textContent='';$('#dl').disabled=true;return}
  l.replaceChildren(...S.docs.map(d=>{
   const sel=el('select',{'aria-label':'Tipo di documento: '+d.name,class:d.tipo?'':'unk',onchange:e=>{d.tipo=e.target.value;e.target.className=d.tipo?'':'unk';markDups();identify()}},...TIPI.map(([v,t])=>{const o=el('option',{value:v},t);if(v===(d.tipo||''))o.selected=true;return o}));
@@ -624,7 +640,7 @@ function renderDocs(){
    else if(d.scan)tags.push(el('span',{class:'tag scan'},'scansione'));
    if(d.dup)tags.push(el('span',{class:'tag cp',title:'Copia di '+d.dup},'copia del .p7m · non conteggiata'));
   }
-  return el('div',{class:'f'+(d.dup?' dup':'')},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags)),sel,
+  return el('div',{class:'f'+(d.dup?' dup':'')},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags,d.accErr?el('button',{class:'sm',onclick:()=>retryDocs([d])},'Riprova lettura'):null)),sel,
    el('button',{class:'x','aria-label':'Rimuovi '+nm,title:'Rimuovi',onclick:()=>{S.docs=S.docs.filter(x=>x!==d);markDups();renderDocs();identify()}},'✕'));
  }));
  const n=live().length,c=S.docs.length-n;$('#nDoc').textContent=n+(c?' + '+c+' copie':'');
@@ -767,6 +783,7 @@ const dz=$('#drop');
 dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
 dz.addEventListener('drop',async e=>{e.preventDefault();dz.classList.remove('over');const its=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
  if(its.length){const out=[];for(const it of its)await walk(it,out);addFiles(out)}else addFiles(e.dataTransfer.files)});
+$('#retryAll').onclick=()=>retryDocs(S.docs.filter(d=>d.accErr));
 $('#reset').onclick=()=>{S={docs:[]};for(const k of['asst','cup','cig','ogg'])$('#'+k).value='';$('#dnshNA').checked=false;for(const k in man)delete man[k];renderDocs();$('#ver').replaceChildren(el('span',{class:'s'},'I campi si compilano da soli leggendo i documenti e l\'elenco di riferimento. Puoi sempre correggerli.'));st('')};
 for(const k of['asst','cup','cig','ogg'])$('#'+k).addEventListener('input',()=>{man[k]=$('#'+k).value.trim()!=='';if(k==='cup'||k==='cig')fromRef();verify()});
 $('#dnshNA').addEventListener('change',()=>verify());
