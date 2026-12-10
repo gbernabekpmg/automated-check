@@ -470,7 +470,7 @@ function special(d){
 const EXP={obb:2,rac:4,coi:2,dop:2,dnc:2,pri:2};
 const isAQ=g=>/ACCORDO QUADRO|CONVENZIONE/i.test((g?.mod||'')+' '+(g?.proc||''));
 function propose(){
- const P={},M={},cup=up($('#cup').value),cig=up($('#cig').value),rup=rupOf(cup);
+ const P={},M={},cup=up($('#cup').value),cig=up($('#cig').value),rup=rupOf(cup),RD=rupDecl(),dr=RD.dr;
  const set=(id,e,n='')=>{P[id]={e,n}};
  for(const d of CL.docs){
   const F=live().filter(x=>x.tipo===d.id&&x.state!=='errore'),txt=F.filter(x=>!x.scan),scan=F.filter(x=>x.scan);
@@ -503,11 +503,13 @@ function propose(){
   if(d.ck.includes('firma')){
    const bad=sigs.filter(s=>s.ok===false),need=EXP[d.id]||1,wantRup=/\bRUP\b/.test(d.fir)&&!!rup;
    const rupSig=wantRup&&F.some(x=>sigMatch(rup,x)),rupTxt=wantRup&&txt.some(x=>nameIn(rup,toks(x)));
-   const rn=wantRup?(rupSig?'Firma del RUP '+rup+' presente. ':'Firma del RUP '+rup+' (da elenco) non trovata tra le firme digitali'+(rupTxt?', ma il nome compare nel testo':'')+'. '):'';
+   const rdSig=wantRup&&!rupSig&&!!dr&&F.some(x=>sigMatch(dr,x));
+   const rn=wantRup?(rupSig?'Firma del RUP '+rup+' presente. ':rdSig?'Firma coerente con il RUP dichiarato '+dr+'. Discrepanza rispetto al RUP da elenco '+rup+' da verificare. ':'Firma del RUP '+rup+' (da elenco) non trovata tra le firme digitali'+(rupTxt?', ma il nome compare nel testo':'')+'. '):'';
    if(bad.length)set(d.id+'.firma','✗','Firma digitale non valida ('+bad.map(s=>s.who).join(', ')+'): '+bad[0].why);
    else if(!sigs.length)set(d.id+'.firma','',rn+'Nessuna firma digitale: verificare firma autografa con documento d\'identità ('+d.fir+')');
-   else if(wantRup&&!rupSig&&!rupTxt)set(d.id+'.firma','✗','Firmato da '+signers.join('; ')+': il RUP indicato nell\'elenco è '+rup+'. Verificare il RUP o far firmare il documento');
+   else if(wantRup&&!rupSig&&!rupTxt&&!rdSig)set(d.id+'.firma','✗','Firmato da '+signers.join('; ')+': il RUP indicato nell\'elenco è '+rup+(dr?' e il RUP dichiarato nell\'attestazione di conflitto di interessi è '+dr:'')+'. Verificare il RUP o far firmare il documento');
    else if(rupSig&&d.fir==='RUP')set(d.id+'.firma','✓');
+   else if(rdSig&&d.fir==='RUP')set(d.id+'.firma','',rn.trim());
    else if(signers.length>=need)set(d.id+'.firma','',rn+'Firme digitali integre: '+signers.join('; ')+'. Verificare che corrispondano a: '+d.fir);
    else set(d.id+'.firma','',rn+'Solo '+signers.length+' firma digitale su '+need+' attese ('+d.fir+'): '+signers.join('; '));
    if(sigs.length)parts.push('Firme: '+sigs.map(s=>s.who+(s.ok===true?' ✓':s.ok===false?' ✗':'')).join('; '));
@@ -533,7 +535,11 @@ function propose(){
   M.coi=(M.coi?M.coi+' · ':'')+'Titolari effettivi dalle attestazioni: '+te.names.map(t=>t.n).join(', ');
  }else if(te.coi.length&&te.tea.length)set('coi.te','','Nominativi dei titolari effettivi non leggibili dalle attestazioni: confrontare a mano con le dichiarazioni RUP/DEC');
  if(te.names.length)M.tea=(M.tea?M.tea+' · ':'')+'Titolari effettivi: '+te.names.map(t=>t.n+' ('+t.f+')').join(', ');
- if(te.rupCoi===false&&P['coi.firma']&&!P['coi.firma'].e)P['coi.firma']={e:'✗',n:'Manca l\'attestazione del RUP '+rup+' tra le dichiarazioni di conflitto di interessi'};
+ if(te.rupCoi===false&&P['coi.firma']&&!P['coi.firma'].e){
+  if(RD.st==='B'&&dr)P['coi.firma']={e:'',n:'Attestazione resa dal RUP dichiarato '+dr+' ('+RD.ru[0].f.join(', ')+'); nessuna attestazione del RUP da elenco '+rup+'. Discrepanza da verificare. '+P['coi.firma'].n.replace(/^Firma coerente con il RUP dichiarato .*? da verificare\. /,'')};
+  else if(RD.st==='D')P['coi.firma']={e:'',n:'Più dichiaranti si qualificano come RUP ('+RD.ru.map(g=>g.n+': '+g.f.join(', ')).join('; ')+'); nessuna attestazione del RUP da elenco '+rup+'. Verifica manuale necessaria.'};
+  else P['coi.firma']={e:'✗',n:'Manca l\'attestazione del RUP '+rup+' tra le dichiarazioni di conflitto di interessi'};
+ }
  return{P,M};
 }
 /* ---------- DNSH non applicabile ---------- */
@@ -558,10 +564,27 @@ const nameIn=(name,set)=>{const t=nrm(name);return t.length>=2&&t.every(x=>set.h
 const sigMatch=(name,d)=>d.sigs.some(s=>s.kind!=='Marca temporale'&&s.ok!==false&&nameIn(name,new Set(nrm(String(s.who).replace(/\s*\(.*$/,'')))));
 const short=n=>n.split('/').pop();
 function rupOf(cup){const R=AR()[cup];return R&&R[3]?R[3]:''}
+const DCL_RX=/sottoscritt[oa](?:\s*\/\s*[oa])?\s*[:,]?\s+([A-Za-zÀ-ÿ'’ ]{4,60}?)\s*,?\s*(?:nat[oa]\b|C\.?\s?F\b|codice fiscale|residente|in qualit)/gi;
+const dclOk=n=>{const t=nrm(n);return t.length>=2&&t.length<=5&&!t.some(x=>/^(NOME|COGNOME|IL|LA|SOTTOSCRITTO|SOTTOSCRITTA)$/.test(x))};
+const sameName=(a,b)=>nameIn(a,new Set(nrm(b)))||nameIn(b,new Set(nrm(a)));
+/* RUP dichiarato: dichiarante che, nelle attestazioni di conflitto di interessi, si qualifica esplicitamente come RUP.
+   st: A coincide con l'elenco · B diverso · C non identificabile · D più RUP contraddittori · X elenco senza RUP · '' nessuna dichiarazione leggibile.
+   dr (RUP dichiarato usato per la verifica a cascata delle firme): solo in B e se la dichiarazione è firmata digitalmente dal dichiarante. */
+function rupDecl(){
+ const rup=rupOf(up($('#cup').value)),coi=live().filter(x=>x.tipo==='coi'&&x.state==='letto'&&!x.scan),D=[];
+ for(const d of coi){const T=d.text||'',ms=[...T.matchAll(DCL_RX)];
+  ms.forEach((m,i)=>{if(!dclOk(m[1]))return;const w=T.slice(m.index,Math.min(ms[i+1]?ms[i+1].index:Infinity,m.index+800)),r=new Set;
+   for(const q of w.matchAll(/(?:con\s+il\s+ruolo\s+di|in\s+qualit\S*\s+di|quale)\s+(?=([^,;]{1,90}))/gi)){
+    if(/\bR\.?\s?U\.?\s?P\b|responsabile\s+unico\s+del\s+(?:procedimento|progetto)/i.test(q[1]))r.add('RUP');
+    if(/\bD\.?\s?E\.?\s?C\b|direttore\s+dell\W?\s?esecuzione/i.test(q[1]))r.add('DEC')}
+   D.push({n:m[1].trim(),f:short(d.name),role:r.size===1?[...r][0]:r.size?'?':'',sig:sigMatch(m[1],d)})})}
+ const ru=[];for(const x of D.filter(x=>x.role==='RUP')){const g=ru.find(y=>sameName(y.n,x.n));if(g){g.f.push(x.f);g.sig=g.sig||x.sig}else ru.push({n:x.n,f:[x.f],sig:x.sig})}
+ const st=!coi.length?'':!ru.length?'C':ru.length>1?'D':!rup?'X':sameName(ru[0].n,rup)?'A':'B';
+ return{st,rup,ru,D,dr:st==='B'&&ru[0].sig?ru[0].n:''};
+}
 function teNames(d){
  const out=[];
- const rx=/sottoscritt[oa](?:\s*\/\s*[oa])?\s*[:,]?\s+([A-Za-zÀ-ÿ'’ ]{4,60}?)\s*,?\s*(?:nat[oa]\b|C\.?\s?F\b|codice fiscale|residente|in qualit)/gi;
- for(const m of(d.text||'').matchAll(rx)){const t=nrm(m[1]);if(t.length>=2&&t.length<=5&&!t.some(x=>/^(NOME|COGNOME|IL|LA|SOTTOSCRITTO|SOTTOSCRITTA)$/.test(x)))out.push(m[1].trim())}
+ for(const m of(d.text||'').matchAll(DCL_RX))if(dclOk(m[1]))out.push(m[1].trim());
  if(!out.length)for(const s of d.sigs)if(s.kind!=='Marca temporale'&&s.ok!==false&&s.who&&s.who!=='?')out.push(String(s.who).replace(/\s*\(.*$/,''));
  const seen=new Set;return out.filter(n=>{const k=nrm(n).sort().join(' ');if(seen.has(k))return false;seen.add(k);return true});
 }
@@ -608,12 +631,21 @@ function verify(){
   const alt=docs.filter(d=>!has(d,G)&&found(d).cig.length);if(alt.length)line(false,alt.length+' document'+(alt.length===1?'o riporta':'i riportano')+' un altro CIG: '+alt.map(d=>d.name.split('/').pop()+' ('+found(d).cig.join(', ')+')').join('; '));
  }else if(R&&R[2].length)line(false,'CIG non trovato nei documenti: '+SRC()+' il CUP ha '+R[2].length+' CIG');
  if(C){const rup=rupOf(C),docs2=live().filter(d=>d.state==='letto'),need=docs2.filter(d=>{const k=CL.docs.find(x=>x.id===d.tipo);return k&&/\bRUP\b/.test(k.fir)});
-  if(rup&&need.length){const ty=[...new Set(need.map(d=>d.tipo))],okT=ty.filter(k=>need.some(d=>d.tipo===k&&sigMatch(rup,d))),noT=ty.filter(k=>!okT.includes(k)).map(k=>CL.docs.findIndex(x=>x.id===k)+1);line(!noT.length,'RUP da elenco: '+rup+' – firma digitale trovata in '+okT.length+' tipi di documento su '+ty.length+' che la prevedono'+(noT.length?' (manca nei documenti n. '+noT.sort((a,b)=>a-b).join(', ')+')':''))}
+  const RD=rupDecl(),dr=RD.dr,num=k=>CL.docs.findIndex(x=>x.id===k)+1,nl=a=>a.map(num).sort((a,b)=>a-b).join(', ');
+  if(rup&&need.length){const ty=[...new Set(need.map(d=>d.tipo))],okT=ty.filter(k=>need.some(d=>d.tipo===k&&sigMatch(rup,d))),noK=ty.filter(k=>!okT.includes(k)),drT=dr?noK.filter(k=>need.some(d=>d.tipo===k&&sigMatch(dr,d))):[],koT=noK.filter(k=>!drT.includes(k));
+   line(!noK.length,'RUP da elenco: '+rup+' – firma digitale trovata in '+okT.length+' tipi di documento su '+ty.length+' che la prevedono'+(noK.length?' (manca nei documenti n. '+nl(noK)+')':'')+(drT.length?' · firma coerente con il RUP dichiarato '+dr+' nei documenti n. '+nl(drT)+(koT.length?'; nessuna delle due firme nei documenti n. '+nl(koT):''):''))}
   else if(!rup&&AR()[C])line(false,'RUP non indicato nell\'elenco per questo CUP: controllo del RUP non eseguito');
+  const rf=g=>g.n+' ('+g.f.join(', ')+(g.sig?'':' – firma digitale del dichiarante non trovata')+')';
+  if(RD.st==='A')line(true,'RUP dichiarato nell\'attestazione di conflitto di interessi: '+rf(RD.ru[0])+' – coincide con il RUP da elenco');
+  else if(RD.st==='B')line(false,'RUP dichiarato nell\'attestazione di conflitto di interessi: '+rf(RD.ru[0])+' – diverso dal RUP da elenco '+rup+': discrepanza da verificare (non risolta automaticamente)'+(dr?'':'; non usato per la verifica delle firme perché la dichiarazione non risulta firmata digitalmente dal dichiarante'));
+  else if(RD.st==='X')line(false,'RUP dichiarato nell\'attestazione di conflitto di interessi: '+rf(RD.ru[0])+' – nessun RUP nell\'elenco con cui confrontarlo');
+  else if(RD.st==='D')line(false,'Più dichiaranti si qualificano come RUP: '+RD.ru.map(rf).join('; ')+' – nessun nominativo scelto automaticamente: verifica manuale');
+  else if(!RD.st&&rup&&need.length)line(false,'Attestazione di conflitto di interessi del RUP non disponibile (assente o non leggibile): RUP dichiarato non verificabile, resta il riferimento al RUP da elenco');
+  else if(RD.st==='C')line(false,'RUP non identificabile con certezza dalle attestazioni di conflitto di interessi'+(RD.D.length?' (dichiaranti: '+RD.D.map(x=>x.n+(x.role?' – '+(x.role==='?'?'ruolo ambiguo':x.role):' – ruolo non indicato')).join('; ')+')':'')+': resta il riferimento al RUP da elenco');
   const ds=dnshState();if(ds.na){const n=live().filter(d=>d.tipo==='dnc'&&d.state==='letto').length,ko=ds.files.filter(x=>!x.ok);line(n>=4&&!ko.length,'DNSH non applicabile ('+ds.src+'): '+n+' checklist DNSH caricate (ne servono 4)'+(ko.length?' · senza non applicabilità motivata: '+ko.map(x=>x.f).join(', '):''))}
   const te=teCheck();if(te.names.length&&te.coi.length)line(!te.miss.length,te.miss.length?'Titolari effettivi non citati dal RUP/DEC: '+te.miss.join('; '):'Titolari effettivi ('+te.names.map(x=>x.n).join(', ')+') citati nelle dichiarazioni RUP/DEC');
   else if(te.tea.length&&te.coi.length)line(false,'Titolari effettivi: nominativi non leggibili dalle attestazioni, confronto da fare a mano');
-  if(te.rupCoi===false)line(false,'Nessuna dichiarazione di conflitto di interessi del RUP '+te.rup);}
+  if(te.rupCoi===false&&!(RD.st==='B'&&dr)&&RD.st!=='D')line(false,'Nessuna dichiarazione di conflitto di interessi del RUP '+te.rup);}
  out.sort((a,b)=>a[0]-b[0]);
  VER=out.map(([o,t])=>(o?'✓ ':'! ')+t).join(' · ');
  const v=$('#ver');if(!out.length)return;
