@@ -85,7 +85,7 @@ button.pri{background:var(--blu);color:#fff;border-color:var(--blu)}button.pri:h
         <div><label for="cig">CIG</label><input type="text" id="cig" maxlength="10"></div>
         <div class="w"><label for="ogg">Oggetto gara</label><input type="text" id="ogg"></div>
       </div>
-      <label class="chk"><input type="checkbox" id="dnshNA"> DNSH non applicabile (se non è già indicato nell'attestazione DNSH)</label>
+      <label class="chk"><input type="checkbox" id="dnshNA"> DNSH non applicabile (indicazione manuale: usata solo se la dichiarazione DNSH è illeggibile o non interpretabile)</label>
       <div class="refl"><span id="refName"></span><button class="sm" id="refLoad">Carica il tuo elenco CUP/CIG</button><button class="sm hide" id="refOff">Usa l'elenco integrato</button><input type="file" id="fRef" accept=".xlsx,.csv,.txt" class="hide"></div>
       <div class="ver" id="ver"><span class="s">I campi si compilano da soli leggendo i documenti e l'elenco di riferimento (ReGiS <span id="estr"></span>). Puoi sempre correggerli.</span></div>
     </section>
@@ -514,20 +514,12 @@ function propose(){
    else set(d.id+'.firma','',rn+'Solo '+signers.length+' firma digitale su '+need+' attese ('+d.fir+'): '+signers.join('; '));
    if(sigs.length)parts.push('Firme: '+sigs.map(s=>s.who+(s.ok===true?' ✓':s.ok===false?' ✗':'')).join('; '));
   }
-  if(d.id==='dnc'){
-   const ds=dnshState(),nF=F.length;
-   if(ds.na){
-    if(nF<4)set('dnc.pres','✗','DNSH non applicabile: caricate '+nF+' checklist DNSH su 4 richieste'+(nF===1?' (se il file contiene più checklist, verificare a mano)':''));
-    else parts.push(nF+' checklist DNSH caricate (DNSH non applicabile)');
-    if(!txt.length)set('dnc.namot','','Checklist scansionate: verificare a vista la dicitura di non applicabilità e la motivazione');
-    else{const ko=ds.files.filter(x=>!x.ok);if(ko.length)set('dnc.namot','✗',ko.map(x=>x.f+': '+x.why).join('; '));else set('dnc.namot','✓');if(scan.length&&!ko.length)set('dnc.namot','',scan.length+' checklist scansionat'+(scan.length===1?'a':'e')+' da verificare a vista; le altre riportano la non applicabilità motivata')}
-    parts.push('DNSH non applicabile ('+ds.src+')');
-   }else set('dnc.namot','NA','DNSH applicabile: verifica non pertinente');
-  }
+  if(d.id==='dnc'||d.id==='dna'){const ds=dnshState();parts.push(dnshDesc(ds))}
   if(d.id==='tea')parts.push(F.length+' attestazion'+(F.length===1?'e':'i')+': devono essere tante quanti i componenti dell\'RTI');
   if(scan.length)parts.push(scan.length+' scansion'+(scan.length===1?'e':'i')+': testo non leggibile');
   M[d.id]=parts.join(' · ');
  }
+ dnshApply(P,set);
  const te=teCheck();
  if(te.note)set('coi.te',te.e,te.note);
  if(te.tes&&P['tes.pres'])P['tes.pres'].n=te.tes;
@@ -549,11 +541,84 @@ function naMotivata(text){
  while((m=re.exec(t))){na=true;const around=t.slice(Math.max(0,m.index-250),m.index+400);if(MOT_RX.test(around))return{ok:true}}
  return na?{ok:false,why:'riporta la non applicabilità senza una motivazione riconoscibile'}:{ok:false,why:'non riporta la dicitura di non applicabilità (non applicabile, N/A o simili)'};
 }
+const DNSH_LBL={APPLICABILE:'APPLICABILE',NON_APPLICABILE:'NON APPLICABILE',ASSENTE:'dichiarazione assente',ILLEGGIBILE:'dichiarazione illeggibile',AMBIGUO:'esito non determinabile',DISCORDANTE:'dichiarazioni discordanti'};
+const DNSH_SUBJ=/principio|dnsh|do no significant harm|danno significativo|condizionalita/;
+const DNSH_MK=/\[\s*[x✓✔]?\s*\]|\(\s*[x✓✔]?\s*\)|[☐□○◯❏❑▢☒☑■▣⊠✓✔✗✘\uf020-\uf0ff]|(?:^|\s)x(?=\s)/g,DNSH_PH=/\b(non\s+)?(?:(?:e|sia|risulta|sono)\s+)?applicabil[ei]\b/g;
+const DNSH_VB=/(\bnon\s+)?\b((?:e|sono|risulta|risultano|viene|vengono)\s+)?(?:(?:ritenut|considerat)[oaie]\s+)?(applicabil[ei]|pertinent[ei])\b|(\bnon\s+)?\b(si\s+applica(?:no)?)\b/g;
+const DNSH_IF=/\b(?:qualora|caso|laddove|ove|se|ipotesi|eventual\w*|indicare|barrare|specificare|selezionare|scegliere)\b/;
+/* Esito dichiarato in una Dichiarazione di applicabilità/non applicabilità del principio DNSH: A, NA oppure AMB con il motivo */
+function dnshText(low){
+ const s=low.replace(/non\s+applicabil(?:ita'?|[ei])\s*(?:\/|\bo\b|\boppure\b|\bovvero\b)\s*(?:di\s+)?applicabil(?:ita'?|[ei])/g,' ').replace(/applicabil(?:ita'?|[ei])\s*(?:\/|\bo\b|\boppure\b|\bovvero\b|\be\b)\s*(?:di\s+)?non\s+applicabil(?:ita'?|[ei])/g,' ');
+ const h=s.slice(0,300);let na=/dichiarazione\s+(?:di\s+)?non\s+applicabilita'?\s+(?:del\s+)?(?:principio|dnsh|do no)/.test(h),a=/dichiarazione\s+(?:di\s+)?applicabilita'?\s+(?:del\s+)?(?:principio|dnsh|do no)/.test(h);const tit=na||a;let naT=false,aT=false;
+ for(const se of s.split(/[.;]\s+|\n\s*\n/)){let m;const re=new RegExp(DNSH_VB.source,'g');
+  while((m=re.exec(se))){const neg=!!(m[1]||m[4]),aux=!!(m[2]||m[5]);if(!neg&&(!aux||/pertinent/.test(m[3]||'')))continue;
+   const i=m.index;if(DNSH_IF.test(se.slice(Math.max(0,i-60),i)))continue;
+   if(!DNSH_SUBJ.test(se.slice(Math.max(0,i-200),i+m[0].length+80)))continue;
+   if(neg)naT=true;else aT=true}}
+ na=na||naT;a=a||aT;
+ if(na&&a)return{e:'AMB',why:'il testo riporta sia l\'applicabilità sia la non applicabilità del principio'};
+ if(na||a)return{e:na?'NA':'A',how:(na?naT:aT)?'dichiarazione testuale':'titolo del documento'};
+ return{e:'AMB',why:tit?'titolo non interpretabile':'nessuna dichiarazione esplicita di applicabilità o non applicabilità del principio'};
+}
+function dnshRead(text){
+ const low=(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").replace(/[ \t\u00a0]+/g,' ').replace(/\b([A-Za-z]{1,5})\.\s*(?=[\da-z])/g,'$1 ').toLowerCase();
+ /* opzioni con casella: il marcatore può precedere o seguire il testo (pdf.js estrae a volte il glifo a fine riga); abbinamento per ordine nella riga */
+ const ops=[],keep=[];
+ for(const ln of low.split('\n')){const mk=[...ln.matchAll(DNSH_MK)].map(x=>x[0].trim()),ph=[...ln.matchAll(DNSH_PH)].map(x=>!!x[1]);
+  if(!mk.length||!ph.length){keep.push(ln);continue}
+  const st=k=>/[x✓✔☒☑⊠▣]/.test(k)?1:/^[\[(]\s*[\])]$|^[☐□○◯❏❑▢]$/.test(k)?0:-1;
+  ph.forEach((na,i)=>ops.push({na,sel:mk.length===ph.length?st(mk[i]):-1}));keep.push('')}
+ const rest=keep.join('\n');
+ if(!ops.length)return dnshText(low);
+ const sN=ops.some(o=>o.sel===1&&o.na),sA=ops.some(o=>o.sel===1&&!o.na);
+ if(sN&&sA)return{e:'AMB',why:'risultano selezionate sia l\'applicabilità sia la non applicabilità'};
+ if(ops.some(o=>o.sel<0))return{e:'AMB',why:'caselle di scelta presenti ma non interpretabili'};
+ if(!sN&&!sA)return{e:'AMB',why:'opzioni di applicabilità/non applicabilità presenti ma nessuna selezionata'};
+ const tx=dnshText(rest);if(tx.e!=='AMB'&&tx.how==='dichiarazione testuale'&&tx.e!==(sN?'NA':'A'))return{e:'AMB',why:'la casella selezionata è in contrasto con il testo della dichiarazione'};
+ return{e:sN?'NA':'A',how:'casella selezionata'};
+}
 function dnshState(){
- const ok=x=>x.state==='letto'&&!x.scan,att=live().filter(x=>x.tipo==='dna'&&ok(x)),cl=live().filter(x=>x.tipo==='dnc'&&x.state==='letto');
- const fromAtt=att.some(x=>DNSH_NA_RX.test((x.text||'').replace(/\s+/g,' ')));
- const na=fromAtt||$('#dnshNA').checked;
- return{na,src:fromAtt?'dichiarato nell\'attestazione DNSH':'indicato a mano',files:cl.filter(ok).map(x=>({f:short(x.name),...naMotivata(x.text)}))};
+ const D=live().filter(x=>x.tipo==='dna'),cl=live().filter(x=>x.tipo==='dnc'&&x.state==='letto'),ok=x=>x.state==='letto'&&!x.scan;
+ const R=D.map(x=>{const f=short(x.name);if(!ok(x))return{f,e:'ILL',why:x.state==='errore'?'file non leggibile':x.state==='lettura'?'lettura in corso':'documento scansionato: testo non leggibile'};return{f,...dnshRead(x.text)}});
+ const A=R.filter(r=>r.e==='A'),N=R.filter(r=>r.e==='NA'),U=R.filter(r=>r.e==='AMB'||r.e==='ILL'),man=$('#dnshNA').checked,lst=a=>a.map(r=>r.f+' ('+r.how+')').join(', ');
+ let st,why='',src='',pend='',mn='';
+ if(!R.length)st='ASSENTE';
+ else if(A.length&&N.length){st='DISCORDANTE';why='applicabile secondo '+lst(A)+'; non applicabile secondo '+lst(N)}
+ else if(N.length||A.length){st=N.length?'NON_APPLICABILE':'APPLICABILE';src=lst(N.length?N:A);if(U.length)pend='altre dichiarazioni da verificare a mano: '+U.map(r=>r.f+': '+r.why).join('; ')}
+ else{st=R.some(r=>r.e==='AMB')?'AMBIGUO':'ILLEGGIBILE';why=U.map(r=>r.f+': '+r.why).join('; ')}
+ if(man){
+  if(st==='AMBIGUO'||st==='ILLEGGIBILE'){mn='non applicabilità indicata a mano dall\'operatore; dalla dichiarazione l\'esito non è determinabile ('+why+')';st='NON_APPLICABILE';src='indicazione manuale dell\'operatore';why=''}
+  else if(st==='APPLICABILE'){st='DISCORDANTE';why='la dichiarazione '+src+' riporta l\'applicabilità, ma è stata indicata a mano la non applicabilità';src=''}
+  else if(st==='NON_APPLICABILE')mn='indicazione manuale coerente con la dichiarazione';
+  else if(st==='ASSENTE')mn='indicazione manuale «DNSH non applicabile» non utilizzata: manca la dichiarazione';
+  else mn='indicazione manuale «DNSH non applicabile» non utilizzata: dichiarazioni discordanti da risolvere';
+ }
+ return{st,na:st==='NON_APPLICABILE',src,why,pend,mn,man,decl:R,files:cl.filter(ok).map(x=>({f:short(x.name),...naMotivata(x.text)}))};
+}
+function dnshDesc(ds){
+ return'Esito DNSH: '+DNSH_LBL[ds.st]+(ds.src?' – da '+ds.src:'')+(ds.why?' – '+ds.why:'')+(ds.st==='ASSENTE'||ds.st==='ILLEGGIBILE'||ds.st==='AMBIGUO'||ds.st==='DISCORDANTE'?' – verifica manuale':'')+(ds.pend?' – '+ds.pend:'')+(ds.mn?' – '+ds.mn:'');
+}
+/* Righe Dichiarazione DNSH e Checklist DNSH: presenza fisica, numero richiesto e compilazione restano controlli distinti */
+function dnshApply(P,set){
+ const ds=dnshState(),st=ds.st,desc=dnshDesc(ds),F=live().filter(x=>x.tipo==='dnc'&&x.state!=='errore'),txt=F.filter(x=>!x.scan),scan=F.filter(x=>x.scan),nF=F.length;
+ const add=(id,t)=>{if(P[id])P[id].n=P[id].n?P[id].n+'. '+t:t};
+ if(st==='ASSENTE')set('dna.pres','✗','Dichiarazione di applicabilità/non applicabilità del principio DNSH non rilevata: richiederne l\'integrazione'+(ds.mn?' ('+ds.mn+')':''));
+ else if(st==='ILLEGGIBILE'&&P['dna.pres']&&P['dna.pres'].e==='✗')set('dna.pres','','Dichiarazione DNSH presente ma non leggibile: verificare a mano l\'esito dichiarato. '+desc);
+ else add('dna.pres',desc);
+ const und=st==='ILLEGGIBILE'||st==='AMBIGUO'||st==='DISCORDANTE';
+ if(!nF){
+  if(st==='ASSENTE')set('dnc.pres','✗','Checklist DNSH non rilevate. Richiedere la documentazione e verificarne la completezza e la corretta compilazione a seguito dell\'integrazione della Dichiarazione di applicabilità/non applicabilità del principio DNSH.');
+  else set('dnc.pres','✗','Checklist DNSH non rilevate: almeno una checklist DNSH è sempre richiesta, indipendentemente dall\'applicabilità del principio. '+desc);
+  set('dnc.namot',st==='APPLICABILE'?'NA':'',st==='APPLICABILE'?'DNSH applicabile: verifica non pertinente':'Compilazione non verificabile: checklist DNSH non rilevate');
+  return;
+ }
+ if(st==='ASSENTE'){set('dnc.pres','✓','Checklist DNSH rilevata. Non è possibile verificarne la completezza e la corretta compilazione fino all\'acquisizione della Dichiarazione di applicabilità/non applicabilità del principio DNSH.');set('dnc.namot','','Verifica della compilazione sospesa: Dichiarazione di applicabilità/non applicabilità del principio DNSH assente');return}
+ if(und){set('dnc.pres','✓','Checklist DNSH rilevate: '+nF+' file. '+desc);set('dnc.namot','','Verifica della compilazione non eseguita: '+(st==='DISCORDANTE'?'dichiarazioni DNSH discordanti ('+ds.why+')':'esito DNSH non determinabile ('+ds.why+')')+'. Verifica manuale necessaria');return}
+ if(st==='APPLICABILE'){add('dnc.pres',desc);set('dnc.namot','NA','DNSH applicabile: verifica non pertinente');return}
+ if(nF<4)set('dnc.pres','✗','Checklist DNSH presenti ('+nF+' file), ma per il DNSH non applicabile ne sono richieste 4: caricate '+nF+' checklist DNSH su 4'+(nF===1?' (se il file contiene più checklist, verificare a mano)':'')+'. '+desc);
+ else add('dnc.pres',desc);
+ if(!txt.length)set('dnc.namot','','Checklist scansionate: verificare a vista la dicitura di non applicabilità e la motivazione');
+ else{const ko=ds.files.filter(x=>!x.ok);if(ko.length)set('dnc.namot','✗',ko.map(x=>x.f+': '+x.why).join('; '));else set('dnc.namot','✓');if(scan.length&&!ko.length)set('dnc.namot','',scan.length+' checklist scansionat'+(scan.length===1?'a':'e')+' da verificare a vista; le altre riportano la non applicabilità motivata')}
 }
 /* ---------- nominativi ---------- */
 const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]+/g,' ').split(' ').filter(w=>w.length>1);
@@ -772,9 +837,13 @@ function verify(){
   else if(RD.st==='D')line(false,'Più dichiaranti si qualificano come RUP: '+RD.ru.map(rf).join('; ')+' – nessun nominativo scelto automaticamente: verifica manuale');
   else if(!RD.st&&rup&&need.length)line(false,'Attestazione di conflitto di interessi del RUP non disponibile (assente o non leggibile): RUP dichiarato non verificabile, resta il riferimento al RUP da elenco');
   else if(RD.st==='C')line(false,'RUP non identificabile con certezza dalle attestazioni di conflitto di interessi'+(RD.D.length?' (dichiaranti: '+RD.D.map(x=>x.n+(x.role?' – '+(x.role==='?'?'ruolo ambiguo':x.role):' – ruolo non indicato')).join('; ')+')':'')+': resta il riferimento al RUP da elenco');
-  const ds=dnshState();if(ds.na){const n=live().filter(d=>d.tipo==='dnc'&&d.state==='letto').length,ko=ds.files.filter(x=>!x.ok);line(n>=4&&!ko.length,'DNSH non applicabile ('+ds.src+'): '+n+' checklist DNSH caricate (ne servono 4)'+(ko.length?' · senza non applicabilità motivata: '+ko.map(x=>x.f).join(', '):''))}
   const te=teCheck();if(te.sum)line(te.e==='✓',te.sum);
   if(te.rupCoi===false&&!(RD.st==='B'&&dr)&&RD.st!=='D')line(false,'Nessuna dichiarazione di conflitto di interessi del RUP '+te.rup);}
+ if(live().length||$('#dnshNA').checked){const ds=dnshState(),n=live().filter(d=>d.tipo==='dnc'&&d.state!=='errore').length,ko=ds.files.filter(x=>!x.ok),d0=dnshDesc(ds),cn=' · checklist DNSH rilevate: '+n;
+  if(ds.st==='NON_APPLICABILE')line(n>=4&&!ko.length,d0+cn+' (ne servono 4)'+(ko.length?' · senza non applicabilità motivata: '+ko.map(x=>x.f).join(', '):''));
+  else if(ds.st==='APPLICABILE')line(n>=1,d0+cn+(n?'':' (almeno una è sempre richiesta)'));
+  else if(ds.st==='ASSENTE')line(false,d0+': richiedere l\'integrazione della Dichiarazione di applicabilità/non applicabilità del principio DNSH'+cn+(n?' (compilazione non verificabile fino all\'integrazione)':''));
+  else line(false,d0+cn+(n?' (compilazione non verificata automaticamente)':' (almeno una è sempre richiesta)'))}
  out.sort((a,b)=>a[0]-b[0]);
  VER=out.map(([o,t])=>(o?'✓ ':'! ')+t).join(' · ');
  const v=$('#ver');if(!out.length)return;
