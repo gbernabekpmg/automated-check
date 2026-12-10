@@ -664,7 +664,8 @@ async function dnshPos(d){
   for(const t of it){const l=ln.slice(-3).find(l=>Math.abs(l.y-t.y)<=0.45*Math.max(l.h,t.h));if(l){l.it.push(t);l.h=Math.max(l.h,t.h)}else ln.push({y:t.y,h:t.h,it:[t]})}
   for(const l of ln){l.it.sort((a,b)=>a.x-b.x);const sg=[];let c=null;
    for(const t of l.it){const gap=c?t.x-c.x2:0;
-    if(!c||gap>2*Math.max(c.h,t.h)){c={t:t.s,x:t.x,x2:t.x+t.w,h:t.h};sg.push(c)}
+    /* nuova cella: spazio ampio, oppure frammento sovrapposto al segmento corrente (blocco di testo distinto sulla stessa linea di base) */
+    if(!c||gap>2*Math.max(c.h,t.h)||gap<-Math.max(c.h,t.h)){c={t:t.s,x:t.x,x2:t.x+t.w,h:t.h};sg.push(c)}
     else{c.t+=(gap>0.15*t.h&&!/\s$/.test(c.t)&&!/^\s/.test(t.s)?' ':'')+t.s;c.x2=Math.max(c.x2,t.x+t.w);c.h=Math.max(c.h,t.h)}}
    sg.forEach(s=>s.t=s.t.replace(/\s+/g,' ').trim());L.push({pg:i,y:l.y,h:l.h,sg})}}}
  finally{try{pdf.destroy()}catch(e){}}
