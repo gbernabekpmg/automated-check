@@ -413,8 +413,8 @@ const RX=[
  ['coi',/conflitt\S* (di|d') ?interess|allegato\W*9\b/i],
  ['dop',/doppio finanziament/i],
  ['rac',/regolarit\S* amministrativ/i],
- ['tes',/rilevazion\S*.{0,40}titolarit|titolarit\S* effettiv/i],
- ['tea',/titolar\S* effettiv|allegato\W*8\b/i],
+ ['tes',/rilevazion\S*.{0,40}titolarit|titolarit\S* effettiv/i,/rilevazion\S*.{0,40}titolarit/i],
+ ['tea',/titolar\S* effettiv|allegato\W*8\b/i,/allegato\W*8\b|(?:attestazion|dichiarazion)\S* (?:del )?titolar\S* effettiv/i],
  ['obb',/obblighi.{0,60}(pnrr|rendicontazion)/i],
  ['con',/condizionalit/i],
  ['req',/ulteriori requisiti/i],
@@ -426,11 +426,27 @@ const RX=[
  ['c51',/allegato\W*5\W1|\b5\.1\b|check\W?list\W*5\W1|check\W?list.{0,60}(procedur|gara|affidament)/i]
 ];
 function classify(d){
+ if(/ricevut/i.test(d.name.split('/').pop()))return'altro';
+ const c=byText(d);if(c!==null)return c;
  const x=special(d);if(x)return x;
  const fn=d.name.split('/').pop().replace(/\.(pdf|p7m|jpe?g|png)$/gi,'').replace(/[_-]+/g,' ');
  for(const[id,rx]of RX)if(rx.test(fn))return id;
  const h=d.head||'';for(const[id,rx,rh]of RX)if((rh||rx).test(h))return id;
  return'';
+}
+/* Priorità al contenuto: l'intestazione del modulo prevale sul nome del file.
+   Restituisce il tipo riconosciuto, '' se gli indicatori sono contraddittori (scelta manuale), null se il testo non basta. */
+function byText(d){
+ const n=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').toLowerCase();
+ const h=n(d.head).slice(0,900),t=n((d.text||d.head||'').slice(0,8000));
+ const cf=/conflitt\w* (?:di|d') ?interess/.test(h);
+ const crit=[/criterio dell' ?assetto proprietario/,/criterio del controllo/,/criterio residuale/].filter(r=>r.test(t)).length;
+ const tes=/comunicazione del dato sulla titolarita effettiva/.test(h)||(/dichiarazione (?:del )?titolare effettivo|titolarita effettiva/.test(h)&&crit>=2);
+ const te=cf&&/conflitt\w* (?:di|d') ?interess\w* del (?:titolare effettivo|rappresentante legale|legale rappresentante)|titolare effettivo ?\/ ?(?:rappresentante|legale rappresentante)/.test(h);
+ const pers=cf&&(/conflitt\w* (?:di|d') ?interess\w* del personale/.test(h)||!te&&/(?:con il ruolo di|in qualita di) (?:r\.? ?u\.? ?p\b|d\.? ?e\.? ?c\b|responsabile unico del (?:procedimento|progetto)|direttore dell' ?esecuzione)/.test(h));
+ const dna=/^.{0,200}dichiarazione di (?:non )?applicabilita'? (?:del )?principio (?:dnsh|do no significant harm)/.test(h);
+ const k=[tes&&'tes',te&&'tea',pers&&'coi',dna&&'dna'].filter(Boolean);
+ return k.length===1?k[0]:k.length?'':null;
 }
 const CUPRX=/\b[A-Z]\d{2}[A-Z]\d{2}[0-9A-Z]{9}\b/g;
 const CIGRX=/C\.?\s?I\.?\s?G\.?\s*(?:N\.|NR\.?|N°|NUMERO|CODICE)?[^A-Z0-9]{0,12}([0-9A-Z]{10})\b/g;
