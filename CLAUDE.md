@@ -46,3 +46,10 @@
 - Confronta prima/dopo sullo stesso input, con risultato atteso ricavato dal contenuto, non dal nome del file. Includi casi positivi, assenti, ambigui e illeggibili. Per DNSH controlla le righe 10/11, note e riquadro verifiche: esiti espliciti, modello non compilato, checkbox selezionata, dichiarazioni discordanti, dichiarazione assente con e senza checklist.
 - Test di non regressione secondo l'area toccata: formati e firme PAdES/CAdES, scansioni, Office, classificazione, identificazione procedura, RUP e titolari effettivi, Excel. Per l'acquisizione distingui test in memoria o headless da prove in Edge con file locali/OneDrive e drag & drop reale. Per l'Excel distingui la lettura automatica dall'apertura in Excel desktop.
 - Riporta `PASS`, `FAIL` o `NON TESTATO`, con differenze attese e inattese. Non dare per risolto un caso non riprodotto. Se un test critico fallisce, se la regola non è determinata o se ci sono modifiche fuori perimetro, fermati prima di commit/push e chiedi una decisione.
+
+## Stato corrente del progetto
+
+- Prima di ogni modifica, leggere `docs/PROJECT_STATUS.md` e verificare lo stato effettivo del repository tramite Git.
+- `PROJECT_STATUS.md` contiene lo stato operativo delle patch, ma il codice e i commit sono la fonte definitiva per stabilire cosa sia realmente implementato.
+- Al termine di ogni patch completata e verificata, aggiornare `PROJECT_STATUS.md` con: funzionalità implementata, commit, test, limiti, prossimi interventi.
+- Aggiornare `CLAUDE.md` soltanto quando cambiano regole permanenti o vincoli progettuali. Non duplicare la cronologia delle patch in `CLAUDE.md`.
