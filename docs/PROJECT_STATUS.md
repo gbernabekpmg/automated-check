@@ -1,6 +1,6 @@
 # Stato del progetto automated-check
 
-Ultimo aggiornamento: 2026-12-10. Ultimo commit funzionale verificato: `d987e02`.
+Ultimo aggiornamento: 2026-12-10. Ultima patch funzionale: M7a, commit «Add positional DNSH checklist header recognition» (successivo a `378faad`; verificare lo SHA con `git log`).
 
 Questo documento riassume lo stato operativo. Il codice e la cronologia Git sono la fonte definitiva: prima di ogni modifica verificare branch, HEAD e `git status --short`.
 
@@ -39,6 +39,7 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 | RUP: verifica a cascata dal RUP dichiarato | sì (`2ad36da`) | sì | da verificare |
 | Titolari effettivi: controlli incrociati per contenuto | sì (`3aa798c`) | sì | da verificare |
 | DNSH: applicabilità, schede, compilazione preliminare | sì (M1–M5) | sì | da verificare |
+| DNSH: riconoscimento posizionale delle intestazioni delle schede | sì (M7a) | sì | da verificare |
 
 Per «Manuale» nessuna sessione ha documentato collaudi in Edge con file reali. Sono quindi tutti da confermare.
 
@@ -49,26 +50,30 @@ Per «Manuale» nessuna sessione ha documentato collaudi in Edge con file reali.
 | M1–M3 | `3a42781` Improve DNSH applicability state handling | Esito della Dichiarazione DNSH con stati `APPLICABILE`, `NON_APPLICABILE`, `ASSENTE`, `ILLEGGIBILE`, `AMBIGUO`, `DISCORDANTE`. Tracciabilità di fonte e incertezza. La selezione manuale vale solo con esito ambiguo o illeggibile e resta distinguibile. I controlli dipendenti dall'applicabilità vengono sospesi quando l'esito non è determinato. |
 | M4 | `6b4f1b5` Improve DNSH checklist identification and counting | Riconoscimento delle schede tramite intestazioni «Scheda N – Nome», con deduplicazione e conteggio delle schede distinte. Nella riga 11, la presenza fisica (Presente) è separata dalla completezza numerica (voce in «Altre verifiche»). La regola delle 4 schede vale solo con DNSH non applicabile ed è una regola configurata, non normativa. |
 | M5 | `d987e02` Add preliminary DNSH checklist response validation | Controllo preliminare delle risposte per scheda e per documento. Esiti possibili: requisito minimo rilevato, possibile incoerenza, da verificare, non eseguibile. La voce «Compilazione preliminare» in «Altre verifiche» resta sempre «da verificare», mai ✓ o ✗. Dettagli nelle note. Nessuna riga, colonna o foglio Excel aggiunto. |
+| M7a | «Add positional DNSH checklist header recognition» | Lettore posizionale dedicato alle checklist DNSH (`dnshPos`, `dnshPosHd`, `dnshPosLoad`, `dnshMerge`). Rilegge con pdf.js i byte già in memoria (`d.blob`, PDF diretto o estratto da P7M), solo per i documenti classificati come checklist DNSH. Ricostruisce righe visive e celle da coordinate normalizzate rispetto alla rotazione. Riconosce intestazioni su più righe, numero nella riga o cella successiva, prefissi «DNSH», «Regime N», «Checklist N – Nome». Esclude riferimenti nel corpo del testo e frasi. Integra M4 (`dnshCount`, `dnshSum`): conferma, aggiunge pagina e metodo, aggiunge schede non lette nel testo. Identificativi incompatibili o intestazioni testuali collocate nel corpo del testo: ambiguità, verifica manuale. `readPdf`, `d.text`, regola delle 4 schede e compilazione M5 invariati. |
 
 Il merge `679ae6b` ha solo integrato il commit remoto `9a3d484`, che ha aggiunto `CLAUDE.md`.
 
-**M5 non è validata manualmente.** Ci sono solo test automatici su fixture sintetiche. Manca il collaudo in Edge sui documenti DNSH reali.
+**M5 e M7a non sono validate manualmente.** Ci sono solo test automatici su fixture sintetiche. Manca il collaudo in Edge sui documenti DNSH reali, in particolare sulle Checklist 3 e 4.
 
 ## E. Test
 
-I risultati seguenti sono riportati dalla sessione di sviluppo di M5. Non sono stati rieseguiti durante la stesura di questo documento.
+Risultati della sessione di sviluppo di M7a, versione precedente e nuova sugli stessi input (fixture sintetiche).
 
 | Suite (fixture sintetiche) | Esito |
 |---|---|
+| M7a (30 casi: intestazioni su una o più righe, numero sulla riga successiva, prefissi, riga lunga, senza numero o nome, ambigue, ripetute, più schede, copie, riferimenti nel corpo, punti di controllo, numeri di pagina, orizzontale, ruotato, celle unite, PAdES, P7M, scansione, non identificabile) | 30/30 PASS |
+| M7a, regole di fusione testo/struttura (in memoria) | 8/8 come previsto |
 | M5 | 27/27 PASS |
 | M1–M3 | 24/24 PASS |
-| M4 | 26/26 PASS |
+| M4 | 25/26 PASS; il caso 12 differisce solo per la nuova dicitura «checklist presente, ma identificativo della scheda non determinabile» (attesa) |
 | Titolari effettivi | 21/21 PASS |
 | OneDrive / drag & drop (headless) | 12/12 PASS |
 | RUP, formati e firme, classificazione (casi sintetici) | nessuna differenza inattesa prima/dopo |
+| Excel (112 file) | nessuna differenza fuori dalla riga 11; riga 11: colonne A–G e «Altre verifiche» invariate; note con identificazione aggiunta e pagina nelle ambiguità |
 
 NON TESTATO:
-- Checklist DNSH 3 e 4 reali (casi M5 17–18);
+- Checklist DNSH 3 e 4 reali (casi M5 17–18; M7a non verificata su di esse);
 - prove in Edge con file locali o OneDrive e drag & drop reale;
 - apertura dell'output in Excel desktop;
 - classificazione su documenti reali.
@@ -77,8 +82,10 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 
 ## F. Limiti aperti
 
-- **Checklist DNSH 3 e 4 reali:** il riconoscimento delle intestazioni non le identifica. La causa non è stata analizzata perché il testo non era disponibile; per ora risultano «scheda non identificata».
-- **M5 usa solo testo lineare:** non legge le coordinate PDF né i valori dei campi modulo, che risultano «da verificare».
+- **Checklist DNSH 3 e 4 reali:** M4 non ne identificava l'intestazione. M7a copre le cause ipotizzate (numero su riga separata, prefisso, riga lunga, «Checklist N»), ma non è stata verificata sui documenti reali: il problema non è dichiarato risolto.
+- **M7a e compilazione M5:** la compilazione preliminare (M5) usa ancora le sezioni del testo lineare; una scheda riconosciuta solo dalla struttura del PDF può comparire nella compilazione come «scheda non identificata».
+- **M7a, limiti del lettore:** intestazioni in immagine, numeri romani o lettere spaziate non riconosciute; testo verticale ignorato; lette al massimo 60 pagine per checklist.
+- **M5 usa solo testo lineare:** non usa le coordinate PDF. `readPdf` (preesistente) aggiunge in fondo al testo della pagina i valori dei campi modulo di testo, senza posizione, e scarta lo stato delle caselle (Yes/Off/On); M5 li tratta come etichette, quindi l'esito è «da verificare».
 - **Risposte non associate alle celle:** le risposte Sì/No/Non applicabile non sono ancora associabili con certezza alle singole righe o celle. I conteggi sono per occorrenza.
 - **Parole nelle note:** possono essere contate anche le parole presenti nelle note o nei commenti, ad esempio «Non applicabile in quanto…», oppure un «No» o «Sì» a fine riga seguito da testo minuscolo.
 - **Motivazioni per riga:** il controllo delle motivazioni riga per riga non è implementato.
@@ -87,14 +94,14 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 ## G. Backlog
 
 - **M6:** revisione dei controlli CUP, CIG e firma delle checklist DNSH. Il contenuto puntuale va definito nella richiesta di patch.
-- **M7:** controllo strutturale delle checklist DNSH, verificando ogni risposta e la motivazione nella cella adiacente. Richiede una decisione sull'uso di coordinate PDF o campi modulo, che comporta modifiche alla lettura PDF.
-- Miglioramento del riconoscimento delle Checklist 3 e 4. Serve il testo dell'intestazione, anche anonimizzato, oppure l'autorizzazione all'uso locale dei file.
+- **M7b–M7d:** sul lettore posizionale di M7a: M7b individuazione di tabella, colonne e righe di controllo; M7c risposte per riga (caselle grafiche, campi modulo con posizione, testo nella cella); M7d motivazioni ed esiti per riga. Da decidere prima di M7d: criterio di motivazione sufficiente, righe pertinenti nel caso non applicabile, eventuale uso di ✓/✗.
+- Verifica di M7a sulle Checklist 3 e 4 reali; se non bastasse, servono gli estratti tecnici (testo iniziale, frammenti con coordinate), anche anonimizzati.
 - Distinzione delle attestazioni RUP/DEC: due dichiarazioni distinte, ciascuna firmata dal proprio dichiarante.
 - Eventuali miglioramenti della gestione manuale dei documenti non accessibili.
 
 ## H. Prossimo passaggio
 
-Collaudo manuale di M5 in Edge sui documenti DNSH reali.
+Collaudo manuale in Edge di M5 e M7a sui documenti DNSH reali, in particolare sulle Checklist 3 e 4 (identificativo, pagina e metodo nelle note della riga 11).
 
 ## Come aggiornare questo file
 
