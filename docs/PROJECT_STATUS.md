@@ -1,6 +1,6 @@
 # Stato del progetto automated-check
 
-Ultimo aggiornamento: 2026-12-10. Ultima patch funzionale: correzione M7a, commit «Fix DNSH checklist header recognition on real PDFs» (successivo a `d35c74b`; verificare lo SHA con `git log`).
+Ultimo aggiornamento: 2026-12-14. Ultima patch funzionale: M6a, commit `c6b1db6` «Add CUP/CIG mismatch warnings for mixed dossiers». La correzione M7a è il commit `a073d53`.
 
 Questo documento riassume lo stato operativo. Il codice e la cronologia Git sono la fonte definitiva: prima di ogni modifica verificare branch, HEAD e `git status --short`.
 
@@ -35,13 +35,14 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 | Accesso OneDrive con nuovi tentativi e richiesta di riselezione | sì (`b9a8c46`, `61cce05`) | sì (headless) | da verificare |
 | Drag & drop | sì (`62c9b1c`) | sì (headless) | da verificare |
 | Classificazione documentale per contenuto | sì (`e474b10`) | sì | da verificare |
-| Estrazione CUP/CIG e confronto con `REF` | sì | sì | da verificare |
+| Estrazione CUP/CIG e confronto con `REF` | sì | sì | parziale (collaudo M6a) |
+| Avviso CUP/CIG per fascicoli misti (M6a) | sì (`c6b1db6`) | sì | sì, in Edge: riga Excel «Verifiche automatiche» (dettaglio espandibile HTML da verificare) |
 | RUP: verifica a cascata dal RUP dichiarato | sì (`2ad36da`) | sì | da verificare |
 | Titolari effettivi: controlli incrociati per contenuto | sì (`3aa798c`) | sì | da verificare |
 | DNSH: applicabilità, schede, compilazione preliminare | sì (M1–M5) | sì | da verificare |
 | DNSH: riconoscimento posizionale delle intestazioni delle schede | sì (M7a) | sì | da verificare |
 
-Per «Manuale» nessuna sessione ha documentato collaudi in Edge con file reali. Sono quindi tutti da confermare.
+Per «Manuale», l'unico collaudo in Edge con file reali documentato è quello di M6a (sezione E). Le altre voci sono da confermare.
 
 ## D. Patch DNSH
 
@@ -53,11 +54,32 @@ Per «Manuale» nessuna sessione ha documentato collaudi in Edge con file reali.
 | M7a | `d35c74b` Add positional DNSH checklist header recognition | Lettore posizionale dedicato alle checklist DNSH (`dnshPos`, `dnshPosHd`, `dnshPosLoad`, `dnshMerge`). Rilegge con pdf.js i byte già in memoria (`d.blob`, PDF diretto o estratto da P7M), solo per i documenti classificati come checklist DNSH. Ricostruisce righe visive e celle da coordinate normalizzate rispetto alla rotazione. Riconosce intestazioni su più righe, numero nella riga o cella successiva, prefissi «DNSH», «Regime N», «Checklist N – Nome». Esclude riferimenti nel corpo del testo e frasi. Integra M4 (`dnshCount`, `dnshSum`): conferma, aggiunge pagina e metodo, aggiunge schede non lette nel testo. Identificativi incompatibili o intestazioni testuali collocate nel corpo del testo: ambiguità, verifica manuale. `readPdf`, `d.text`, regola delle 4 schede e compilazione M5 invariati. |
 | M7a, correzione | «Fix DNSH checklist header recognition on real PDFs» | Problema reale: due checklist DNSH reali (Checklist 3 e 4) restavano «identificativo della scheda non determinabile». Causa comune: un paragrafo descrittivo con la stessa linea di base dell'intestazione, che inizia più a sinistra e la copre orizzontalmente. M4 scartava la riga di testo lineare risultante (oltre 200 caratteri); in `dnshPos` lo scarto negativo tra i frammenti li fondeva in un'unica cella che non iniziava con «Scheda». Correzione in `dnshPos`: un frammento sovrapposto al segmento corrente per più di un'altezza di carattere apre una nuova cella. Nessuna eccezione per numero, nome o file. |
 
+## D-bis. Patch CUP/CIG
+
+| Patch | Commit | Contenuto |
+|---|---|---|
+| M6a | `c6b1db6` Add CUP/CIG mismatch warnings for mixed dossiers | Avviso preventivo, non bloccante, su documenti di fascicoli diversi. Nuova funzione `codeCheck(C,G)`, chiamata da `verify()`: per ogni documento confronta i codici già estratti (`found`/`has`, nessuna rilettura dei PDF) con CUP e CIG di riferimento e con l'elenco. Distingue: codice diverso (CUP diverso, oppure CIG associato nell'elenco solo a un altro CUP: «possibile altro fascicolo»); codice diverso o aggiuntivo da verificare (CIG dello stesso CUP, CIG non in elenco, codici aggiuntivi oltre al riferimento); codice non rilevato (solo per i tipi che prevedono CUP/CIG); non verificabile (scansione o lettura non riuscita). Documenti non classificati inclusi solo per i codici diversi. Indicatore accordo quadro dell'elenco solo informativo. Avvertenza quando il riferimento è compilato automaticamente. Nel riquadro «Verifiche»: sintesi con dettaglio espandibile; stesso testo nella riga Excel «Verifiche automatiche». In `verify()` i conteggi «CUP/CIG letto in n su N» sono limitati ai tipi che prevedono il codice e sostituiscono le righe «N documenti riportano un altro CUP/CIG». Invariati: `found`, `has`, `CUPRX`, `CIGRX`, `identify`, celle CUP/CIG dell'Excel, classificazione, firme, RUP/DEC, titolari effettivi, DNSH, struttura Excel. |
+
 Il merge `679ae6b` ha solo integrato il commit remoto `9a3d484`, che ha aggiunto `CLAUDE.md`.
 
 **M5 e M7a non sono validate manualmente in Edge.** Dopo la correzione, le Checklist 3 e 4 reali sono state verificate con test automatici headless sui file autorizzati, tenuti fuori dal repository. Manca il collaudo in Edge.
 
 ## E. Test
+
+### M6a (`c6b1db6`)
+
+| Prova | Esito |
+|---|---|
+| Test automatici M6a (fixture e codici sintetici, elenco CSV sintetico): fascicolo coerente, CUP estraneo, CIG dello stesso CUP, CIG di altro CUP, CIG fuori elenco, riferimento più codici estranei, documento estraneo nella stessa categoria di uno coerente, assenza per tipi pertinenti e non, scansioni, codice solo nel nome del file, accordo quadro, riferimento automatico e manuale, non classificato, aggiornamento dopo cambio tipo, modifica del CIG e rimozione, download non bloccato | 50/50 PASS |
+| Regressioni prima/dopo (`a073d53` → M6a): M1–M3 24/24, M4 25/26 (caso 12 preesistente, identico), M5 27/27, M7a 30/30, correzione M7a 24/24, titolari effettivi 21/21, OneDrive/drag & drop 12/12, classificazione identica | nessun nuovo fallimento |
+| Excel (181 file, celle, stili e unioni) | differenze solo nella cella «Verifiche automatiche» |
+| Collaudo manuale in Edge, fascicolo reale coerente (13 documenti) | PASS: nessun CIG discordante, CIG rilevato in 13 documenti su 13, nessuna segnalazione di fascicolo misto |
+| Collaudo manuale in Edge, stesso fascicolo con un documento che riporta un CIG aggiuntivo associato allo stesso CUP nell'elenco | PASS: 1 documento segnalato come informazione da verificare, senza errore automatico; 12 documenti su 13 con il CIG di riferimento; documento identificato nella riga Excel «Verifiche automatiche» |
+| Confronto dei due Excel del collaudo | C7 aggiornata come previsto; I15 diverso solo per l'ordine dei firmatari, senza differenze sostanziali; altre celle identiche |
+
+NON TESTATO per M6a: dettaglio espandibile nel riquadro HTML in Edge (verificato solo headless); fascicolo con CUP estraneo o CIG di altro CUP su documenti reali; apertura dell'Excel in Excel desktop.
+
+### Correzione M7a (`a073d53`)
 
 Risultati della sessione della correzione M7a, versione precedente (`d35c74b`) e nuova sugli stessi input. Fixture sintetiche, salvo i 5 casi reali indicati.
 
@@ -86,6 +108,10 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 
 ## F. Limiti aperti
 
+- **M6a, estrazione invariata:** «Codice Identificativo Gara X», «CIG accordo quadro X, CIG derivato Y», il secondo codice di «CIG: X, Y» e i codici spezzati da spazi non sono estratti come codici diversi. Rinviato a M6b.
+- **M6a, celle Excel:** la cella CUP/CIG di una categoria resta ✓ se almeno un documento contiene il riferimento; il documento estraneo è segnalato solo nel riquadro e nella riga «Verifiche automatiche».
+- **M6a, presentazione:** il riquadro «Verifiche» ha altezza limitata e scorre; con molti documenti il testo della cella «Verifiche automatiche» può essere lungo.
+- **Ordine dei firmatari nelle note:** può variare tra due esportazioni dello stesso fascicolo (osservato nel collaudo M6a, cella I15), senza differenze sostanziali.
 - **Checklist DNSH 3 e 4 reali:** identificate dopo la correzione (test headless); manca la conferma in Edge. Sono riconosciute solo dalla struttura del PDF, non dal testo lineare di M4.
 - **Denominazioni lunghe:** troncate a 90 caratteri (comportamento preesistente di M4).
 - **M7a e compilazione M5:** la compilazione preliminare (M5) usa ancora le sezioni del testo lineare; una scheda riconosciuta solo dalla struttura del PDF può comparire nella compilazione come «scheda non identificata».
@@ -98,14 +124,17 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 
 ## G. Backlog
 
-- **M6:** revisione dei controlli CUP, CIG e firma delle checklist DNSH. Il contenuto puntuale va definito nella richiesta di patch.
+- **M6b** (diagnostica del 2026-12-14, da autorizzare), suddivisa in interventi indipendenti:
+  - M6b1: estrazione CIG/CUP (etichetta estesa, qualificatori accordo quadro/derivato, elenchi di codici, codici spezzati con validazione del formato);
+  - M6b2: CUP/CIG delle checklist DNSH per file (ed eventualmente per scheda);
+  - M6b3: firme delle checklist DNSH per file, distinguendo presenza, integrità, firmatario e ruolo (RUP, operatore economico).
 - **M7b–M7d:** sul lettore posizionale di M7a: M7b individuazione di tabella, colonne e righe di controllo; M7c risposte per riga (caselle grafiche, campi modulo con posizione, testo nella cella); M7d motivazioni ed esiti per riga. Da decidere prima di M7d: criterio di motivazione sufficiente, righe pertinenti nel caso non applicabile, eventuale uso di ✓/✗.
 - Distinzione delle attestazioni RUP/DEC: due dichiarazioni distinte, ciascuna firmata dal proprio dichiarante.
 - Eventuali miglioramenti della gestione manuale dei documenti non accessibili.
 
 ## H. Prossimo passaggio
 
-Collaudo manuale in Edge di M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese (identificativo, denominazione, pagina e metodo nelle note della riga 11).
+Decisione sulla priorità degli interventi M6b. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
 
 ## Come aggiornare questo file
 
