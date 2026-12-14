@@ -36,6 +36,7 @@ button.sm{min-height:30px;padding:0 10px;font-size:12.5px}
 .ver{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto;font-size:13px;line-height:1.35}
 .ver .ok,.ver .ko{display:flex;gap:8px;align-items:flex-start;padding:6px 9px;border-radius:8px}
 .ver .ok{background:var(--okb);color:#0b5a45}.ver .ko{background:var(--warnb);color:#6b3f00}
+.ver details summary{cursor:pointer;font-weight:600}.ver .vdt{margin:4px 0 0;padding-left:18px}
 .ver .ok::before,.ver .ko::before{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;color:#fff;margin-top:1px}
 .ver .ok::before{content:"✓";background:var(--ok)}.ver .ko::before{content:"!";background:#d98a00}
 .ver .s{color:var(--mute);font-size:12.5px}
@@ -992,23 +993,52 @@ function fromRef(){const R=AR()[up($('#cup').value)];if(!R)return;
  if(!man.asst&&R[0])$('#asst').value=R[0];
  const g=R[2].find(x=>x[0]&&x[0]===up($('#cig').value));
  if(g){if(!man.ogg&&g[1])$('#ogg').value=g[1];}}
+/* M6a: coerenza dei codici tra i documenti (solo segnalazioni; riusa i codici già estratti, nessuna rilettura) */
+function codeCheck(C,G){
+ const R=AR()[C],ck=d=>CL.docs.find(x=>x.id===d.tipo)?.ck||[],nm=d=>d.name.split('/').pop(),aq=x=>Object.values(AR()).some(v=>v[2].some(g=>g[0]===x&&g[2]===1));
+ const dis=[],abs=[],unv=[];let strong=0;
+ for(const d of live()){
+  if(d.state==='lettura')continue;
+  const k=ck(d),need=k.includes('cup')||k.includes('cig'),unc=!d.tipo||d.tipo==='altro';
+  if(d.state!=='letto'||d.scan){if((C||G)&&(need||!d.tipo))unv.push(nm(d));continue}
+  const f=found(d),it=[],ab=[];let st=false;
+  if(C){const o=f.cup.filter(x=>x!==C),h=has(d,C);
+   if(o.length&&!h){it.push('CUP rilevato '+o.join(', ')+' (riferimento '+C+') – possibile altro fascicolo');st=true}
+   else if(o.length)it.push('riporta anche il CUP '+o.join(', ')+' oltre a '+C);
+   else if(!h&&k.includes('cup'))ab.push('CUP')}
+  if(G){const o=f.cig.filter(x=>x!==G),h=has(d,G);
+   for(const x of o){const same=R&&R[2].some(g=>g[0]===x),oth=(CIG2CUP[x]||[]).filter(c=>c!==C);
+    const why=same?'associato allo stesso CUP nell\'elenco: informazione da verificare':oth.length?'associato nell\'elenco al CUP '+oth.join(', ')+(h?': da verificare':': possibile altro fascicolo'):'non presente nell\'elenco: da verificare';
+    if(!h&&!same&&oth.length)st=true;
+    it.push((h?'riporta anche il CIG ':'CIG rilevato ')+x+(h?' oltre a ':' (riferimento ')+G+(h?'':')')+' – '+why+(aq(x)?' (nell\'elenco risulta CIG di accordo quadro: solo informativo)':''))}
+   if(!o.length&&!h&&k.includes('cig'))ab.push('CIG')}
+  if(ab.length)abs.push(nm(d)+': '+ab.join(' e ')+' non rilevat'+(ab.length>1?'i':'o'));
+  if(it.length){dis.push(nm(d)+(unc?' [non classificato]':'')+': '+it.join('; '));if(st)strong++}
+ }
+ return{dis,abs,unv,strong};
+}
 function verify(){
  dnshPosLoad();
- const C=up($('#cup').value),G=up($('#cig').value),R=AR()[C],docs=txtDocs(),out=[],line=(ok,t)=>out.push([ok,t]);
+ const C=up($('#cup').value),G=up($('#cig').value),R=AR()[C],docs=txtDocs(),out=[],line=(ok,t,dt)=>out.push([ok,t,dt]);
  if(C){
   const n=docs.filter(d=>has(d,C)).length;
   if(R)line(true,'CUP '+C+' presente '+SRC()+(R[0]?': '+R[0]:'')+(R[1]?' – '+R[1].slice(0,70):''));else line(false,'CUP '+C+' non presente '+SRC());
-  if(docs.length)line(n===docs.length,'CUP letto in '+n+' document'+(n===1?'o':'i')+' su '+docs.length);
-  const alt=docs.filter(d=>!has(d,C)&&found(d).cup.length);if(alt.length)line(false,alt.length+' document'+(alt.length===1?'o riporta':'i riportano')+' un altro CUP: '+alt.map(d=>d.name.split('/').pop()+' ('+found(d).cup.join(', ')+')').join('; '));
+  const pc=docs.filter(d=>(CL.docs.find(x=>x.id===d.tipo)?.ck||[]).includes('cup')),n2=pc.filter(d=>has(d,C)).length;
+  if(pc.length)line(n2===pc.length,'CUP letto in '+n2+' document'+(n2===1?'o':'i')+' su '+pc.length+' che lo preved'+(pc.length===1?'e':'ono'));
  }else if(docs.length)line(false,'Nessun CUP trovato nei documenti: scrivilo nel campo');
  if(G){
   const n=docs.filter(d=>has(d,G)).length,g=R&&R[2].find(x=>x[0]===G);
   if(g)line(true,'CIG '+G+' associato al CUP '+SRC()+(g[1]?': '+g[1].slice(0,70):''));
   else if(CIG2CUP[G])line(false,'CIG '+G+' '+SRC()+' è associato a un altro CUP: '+CIG2CUP[G].join(', '));
   else line(false,'CIG '+G+' non presente '+SRC()+(R?' per questo CUP':''));
-  if(docs.length)line(n>0,'CIG letto in '+n+' document'+(n===1?'o':'i')+' su '+docs.length);
-  const alt=docs.filter(d=>!has(d,G)&&found(d).cig.length);if(alt.length)line(false,alt.length+' document'+(alt.length===1?'o riporta':'i riportano')+' un altro CIG: '+alt.map(d=>d.name.split('/').pop()+' ('+found(d).cig.join(', ')+')').join('; '));
+  const pg=docs.filter(d=>(CL.docs.find(x=>x.id===d.tipo)?.ck||[]).includes('cig')),n2=pg.filter(d=>has(d,G)).length;
+  if(pg.length)line(n2>0,'CIG letto in '+n2+' document'+(n2===1?'o':'i')+' su '+pg.length+' che lo preved'+(pg.length===1?'e':'ono'));
  }else if(R&&R[2].length)line(false,'CIG non trovato nei documenti: '+SRC()+' il CUP ha '+R[2].length+' CIG');
+ if((C||G)&&live().length){const K=codeCheck(C,G),pl=(n,a,b)=>n+' document'+(n===1?a:b);
+  if(K.dis.length)line(false,(K.strong?'Possibile presenza di documenti di fascicoli differenti: verificare '+pl(K.dis.length,'o','i'):'CUP/CIG diversi o aggiuntivi in '+pl(K.dis.length,'o','i')+': da verificare, non necessariamente un errore')+((!man.cup&&C)||(!man.cig&&G)?' (riferimento compilato automaticamente dai documenti: confermare CUP e CIG del fascicolo)':''),K.dis);
+  else if(docs.length)line(true,'Nessun CUP/CIG diverso dal riferimento nei documenti leggibili');
+  if(K.abs.length)line(false,'Codice non rilevato in '+pl(K.abs.length,'o che lo prevede','i che lo prevedono')+' (assenza, non discordanza)',K.abs);
+  if(K.unv.length)line(false,'Codici non verificabili automaticamente in '+pl(K.unv.length,'o','i')+' (scansione o lettura non riuscita): verificare a vista',K.unv)}
  if(C){const rup=rupOf(C),docs2=live().filter(d=>d.state==='letto'),need=docs2.filter(d=>{const k=CL.docs.find(x=>x.id===d.tipo);return k&&/\bRUP\b/.test(k.fir)});
   const RD=rupDecl(),dr=RD.dr,num=k=>CL.docs.findIndex(x=>x.id===k)+1,nl=a=>a.map(num).sort((a,b)=>a-b).join(', ');
   if(rup&&need.length){const ty=[...new Set(need.map(d=>d.tipo))],okT=ty.filter(k=>need.some(d=>d.tipo===k&&sigMatch(rup,d))),noK=ty.filter(k=>!okT.includes(k)),drT=dr?noK.filter(k=>need.some(d=>d.tipo===k&&sigMatch(dr,d))):[],koT=noK.filter(k=>!drT.includes(k));
@@ -1030,9 +1060,9 @@ function verify(){
   else if(ds.st==='ASSENTE')line(false,d0+': richiedere l\'integrazione della Dichiarazione di applicabilità/non applicabilità del principio DNSH'+cn+(n?' (completezza e compilazione non verificabili fino all\'integrazione)':''));
   else line(false,d0+cn+(n?' (completezza e compilazione non verificate automaticamente)':' (almeno una è sempre richiesta)'))}
  out.sort((a,b)=>a[0]-b[0]);
- VER=out.map(([o,t])=>(o?'✓ ':'! ')+t).join(' · ');
+ VER=out.map(([o,t,dt])=>(o?'✓ ':'! ')+t+(dt?.length?': '+dt.join('; '):'')).join(' · ');
  const v=$('#ver');if(!out.length)return;
- v.replaceChildren(...out.map(([o,t])=>el('span',{class:o?'ok':'ko'},t)));
+ v.replaceChildren(...out.map(([o,t,dt])=>dt?.length?el('div',{class:o?'ok':'ko'},el('div',{},t,el('details',{},el('summary',{},'Dettaglio ('+dt.length+')'),el('ul',{class:'vdt'},...dt.map(x=>el('li',{},x)))))):el('span',{class:o?'ok':'ko'},t)));
 }
 
 /* ---------- lista documenti ---------- */
