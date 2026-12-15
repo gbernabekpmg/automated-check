@@ -1,6 +1,6 @@
 # Stato del progetto automated-check
 
-Ultimo aggiornamento: 2026-12-14. Ultima patch funzionale: M6a, commit `c6b1db6` «Add CUP/CIG mismatch warnings for mixed dossiers». La correzione M7a è il commit `a073d53`.
+Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: M6b1, commit `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
 
 Questo documento riassume lo stato operativo. Il codice e la cronologia Git sono la fonte definitiva: prima di ogni modifica verificare branch, HEAD e `git status --short`.
 
@@ -35,14 +35,15 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 | Accesso OneDrive con nuovi tentativi e richiesta di riselezione | sì (`b9a8c46`, `61cce05`) | sì (headless) | da verificare |
 | Drag & drop | sì (`62c9b1c`) | sì (headless) | da verificare |
 | Classificazione documentale per contenuto | sì (`e474b10`) | sì | da verificare |
-| Estrazione CUP/CIG e confronto con `REF` | sì | sì | parziale (collaudo M6a) |
+| Estrazione CUP/CIG e confronto con `REF` (estrazione CIG estesa in M6b1) | sì (`dbdd69f`) | sì | parziale (collaudo M6a; nuove forme del CIG coperte solo da test automatici) |
 | Avviso CUP/CIG per fascicoli misti (M6a) | sì (`c6b1db6`) | sì | sì, in Edge: riga Excel «Verifiche automatiche» (dettaglio espandibile HTML da verificare) |
 | RUP: verifica a cascata dal RUP dichiarato | sì (`2ad36da`) | sì | da verificare |
 | Titolari effettivi: controlli incrociati per contenuto | sì (`3aa798c`) | sì | da verificare |
+| Titolari effettivi: fonti con CIG discordante e precedenza delle fonti (M6b1) | sì (`dbdd69f`, `ce61426`) | sì | sì, in Edge: A/B con fixture sintetiche; CIG discordante anche su attestazioni reali |
 | DNSH: applicabilità, schede, compilazione preliminare | sì (M1–M5) | sì | da verificare |
 | DNSH: riconoscimento posizionale delle intestazioni delle schede | sì (M7a) | sì | da verificare |
 
-Per «Manuale», l'unico collaudo in Edge con file reali documentato è quello di M6a (sezione E). Le altre voci sono da confermare.
+Per «Manuale», i collaudi in Edge documentati sono quelli di M6a e M6b1 (sezione E). Le altre voci sono da confermare.
 
 ## D. Patch DNSH
 
@@ -59,12 +60,32 @@ Per «Manuale», l'unico collaudo in Edge con file reali documentato è quello d
 | Patch | Commit | Contenuto |
 |---|---|---|
 | M6a | `c6b1db6` Add CUP/CIG mismatch warnings for mixed dossiers | Avviso preventivo, non bloccante, su documenti di fascicoli diversi. Nuova funzione `codeCheck(C,G)`, chiamata da `verify()`: per ogni documento confronta i codici già estratti (`found`/`has`, nessuna rilettura dei PDF) con CUP e CIG di riferimento e con l'elenco. Distingue: codice diverso (CUP diverso, oppure CIG associato nell'elenco solo a un altro CUP: «possibile altro fascicolo»); codice diverso o aggiuntivo da verificare (CIG dello stesso CUP, CIG non in elenco, codici aggiuntivi oltre al riferimento); codice non rilevato (solo per i tipi che prevedono CUP/CIG); non verificabile (scansione o lettura non riuscita). Documenti non classificati inclusi solo per i codici diversi. Indicatore accordo quadro dell'elenco solo informativo. Avvertenza quando il riferimento è compilato automaticamente. Nel riquadro «Verifiche»: sintesi con dettaglio espandibile; stesso testo nella riga Excel «Verifiche automatiche». In `verify()` i conteggi «CUP/CIG letto in n su N» sono limitati ai tipi che prevedono il codice e sostituiscono le righe «N documenti riportano un altro CUP/CIG». Invariati: `found`, `has`, `CUPRX`, `CIGRX`, `identify`, celle CUP/CIG dell'Excel, classificazione, firme, RUP/DEC, titolari effettivi, DNSH, struttura Excel. |
+| M6b1 | `dbdd69f` Extend CIG extraction and flag uncertain TE sources | Estrazione CIG estesa, solo dopo un'etichetta CIG riconosciuta e con validazione del formato (10 caratteri esadecimali, oppure X/Y/Z seguito da 9, con almeno una cifra): etichetta «Codice identificativo (della/di) gara», qualificatori accordo quadro/derivato/attuativo/lotto (solo informativi), elenchi di codici separati da virgola, punto e virgola, barra o «e», codici spezzati da spazi. Nessuna inferenza dal nome del file o da campi modulo isolati. `CIGRX`, `has()` e M6a invariati; M6a usa i codici estratti. Titolari effettivi: un CIG discordante non esclude il documento; i suoi dati restano visibili con «pertinenza al fascicolo da verificare», ma una fonte incerta non produce da sola ✓ o ✗. Vale anche per la Comunicazione e per le dichiarazioni RUP/DEC, senza eccezioni per accordi quadro. |
+| M6b1, correzione | `ce61426` Preserve relevant TE fallback with discordant communications | In `teCheck()` una Comunicazione con CIG discordante non è più fonte principale. Restano principali le Comunicazioni leggibili con il CIG atteso o senza CIG rilevabile; altrimenti si usa il fallback sulle attestazioni pertinenti, che resta fonte non certa. I TE della Comunicazione discordante si aggiungono solo se non già presenti, come dati da verificare; la Comunicazione non è usata come termine di confronto per le attestazioni e non è descritta come «assente». |
 
 Il merge `679ae6b` ha solo integrato il commit remoto `9a3d484`, che ha aggiunto `CLAUDE.md`.
 
 **M5 e M7a non sono validate manualmente in Edge.** Dopo la correzione, le Checklist 3 e 4 reali sono state verificate con test automatici headless sui file autorizzati, tenuti fuori dal repository. Manca il collaudo in Edge.
 
 ## E. Test
+
+### M6b1 (`dbdd69f`, `ce61426`)
+
+| Prova | Esito |
+|---|---|
+| Estrazione CIG, casi su stringhe (etichette, qualificatori, elenchi, codici spezzati, falsi positivi) | 32/32 PASS |
+| Estrazione CIG, fixture PDF e P7M sintetiche | 20/20 PASS |
+| Titolari effettivi, casi mirati su fonti con CIG discordante (attestazioni, Comunicazione, dichiarazioni RUP/DEC, accordo quadro e derivato) | 31/31 PASS, con l'attesa del caso «Comunicazione discordante + attestazione pertinente» aggiornata dopo `ce61426`: l'attestazione non è più confrontata con la Comunicazione discordante |
+| Suite titolari effettivi | 21/21 PASS |
+| Test A/B automatico (fixture sintetiche): attestazione pertinente con e senza una Comunicazione con CIG discordante e TE diverso | PASS su `ce61426` (FAIL su `dbdd69f`, che sostituiva la fonte) |
+| Regressioni prima/dopo `ce61426` rispetto a `dbdd69f`: M1–M3 24/24, M4 25/26 (caso 12 preesistente, identico alla base), M5 27/27, M6a 50/50, M7a 30/30, correzione M7a 24/24, OneDrive/drag & drop 12/12, classificazione identica | nessuna nuova regressione |
+| Excel (181 file) | nessuna differenza nel confronto finale |
+| Collaudo A/B in Edge con fixture sintetiche | PASS: aggiungendo una Comunicazione con CIG discordante e TE diverso, l'attestazione pertinente resta la fonte del confronto; nominativo ed esito restano invariati; il TE della Comunicazione resta visibile come dato incerto, senza determinare ✓ o ✗ |
+| Gestione del CIG discordante su attestazioni reali | verificata |
+
+L'A/B in Edge non prova quale forma del CIG fosse presente nel PDF: le nuove forme di estrazione sono coperte solo dai test automatici.
+
+NON TESTATO per M6b1: nuove forme del CIG su documenti reali; fascicolo reale con Comunicazione discordante e Comunicazione pertinente insieme; apertura dell'Excel in Excel desktop.
 
 ### M6a (`c6b1db6`)
 
@@ -108,7 +129,8 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 
 ## F. Limiti aperti
 
-- **M6a, estrazione invariata:** «Codice Identificativo Gara X», «CIG accordo quadro X, CIG derivato Y», il secondo codice di «CIG: X, Y» e i codici spezzati da spazi non sono estratti come codici diversi. Rinviato a M6b.
+- **M6b1, limiti dell'estrazione:** non estratti i valori isolati dei campi modulo (richiederebbe di modificare `readPdf`), i qualificatori fuori dall'elenco previsto e gli elenchi che proseguono a capo. Resta un rischio residuo di falso positivo per una parola di aspetto esadecimale subito dopo un'etichetta CIG. I qualificatori estratti sono solo informativi.
+- **M6b1, titolari effettivi in fallback:** i dati delle attestazioni non producono mai ✓ (scelta preesistente). Con sole fonti discordanti l'esito resta da verificare.
 - **M6a, celle Excel:** la cella CUP/CIG di una categoria resta ✓ se almeno un documento contiene il riferimento; il documento estraneo è segnalato solo nel riquadro e nella riga «Verifiche automatiche».
 - **M6a, presentazione:** il riquadro «Verifiche» ha altezza limitata e scorre; con molti documenti il testo della cella «Verifiche automatiche» può essere lungo.
 - **Ordine dei firmatari nelle note:** può variare tra due esportazioni dello stesso fascicolo (osservato nel collaudo M6a, cella I15), senza differenze sostanziali.
@@ -125,7 +147,7 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 ## G. Backlog
 
 - **M6b** (diagnostica del 2026-12-14, da autorizzare), suddivisa in interventi indipendenti:
-  - M6b1: estrazione CIG/CUP (etichetta estesa, qualificatori accordo quadro/derivato, elenchi di codici, codici spezzati con validazione del formato);
+  - M6b1: completata (`dbdd69f`, `ce61426`);
   - M6b2: CUP/CIG delle checklist DNSH per file (ed eventualmente per scheda);
   - M6b3: firme delle checklist DNSH per file, distinguendo presenza, integrità, firmatario e ruolo (RUP, operatore economico).
 - **M7b–M7d:** sul lettore posizionale di M7a: M7b individuazione di tabella, colonne e righe di controllo; M7c risposte per riga (caselle grafiche, campi modulo con posizione, testo nella cella); M7d motivazioni ed esiti per riga. Da decidere prima di M7d: criterio di motivazione sufficiente, righe pertinenti nel caso non applicabile, eventuale uso di ✓/✗.
@@ -134,7 +156,7 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 
 ## H. Prossimo passaggio
 
-Decisione sulla priorità degli interventi M6b. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
+M6b2: note CUP/CIG per file delle checklist DNSH, senza cambiare gli esiti delle celle. M6b3 resta separata. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
 
 ## Come aggiornare questo file
 
