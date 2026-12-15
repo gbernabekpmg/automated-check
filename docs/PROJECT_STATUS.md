@@ -1,6 +1,6 @@
 # Stato del progetto automated-check
 
-Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: M7d, commit `8332bc7` «Add DNSH per-row comment association». M7c: `ee212bd` «Add DNSH question-answer cell association». M7b: `f5ce14a` «Add structural DNSH checklist table reconstruction». M6b3: `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
+Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: allineamento dell'export Excel alla checklist manuale, sul branch `uniform-layout`: `5b37bf0` «Align Excel export with manual checklist layout», `2ae738a` «Match manual checklist outcome styling», `71dbb88` «Render checklist outcomes with Marlett symbols». Ultima patch DNSH: M7d, commit `8332bc7` «Add DNSH per-row comment association». M7c: `ee212bd` «Add DNSH question-answer cell association». M7b: `f5ce14a` «Add structural DNSH checklist table reconstruction». M6b3: `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
 
 Questo documento riassume lo stato operativo. Il codice e la cronologia Git sono la fonte definitiva: prima di ogni modifica verificare branch, HEAD e `git status --short`.
 
@@ -18,7 +18,7 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 - **App principale:** `app/Checklist_procedura_gara.html`. File unico con HTML, CSS e JavaScript, usato offline da `file://` in Edge o Chrome. Nessun server, CDN o API esterna.
 - **Librerie incorporate:** JSZip (lettura e scrittura Excel) e pdf.js (estrazione del testo PDF, con worker interno). Non vanno modificate.
 - **Elaborazione locale:** i file vengono letti nel browser. La scelta del parser si basa sui byte: PDF diretti, buste CMS/CAdES (`.p7m`) con PDF interno, firme PAdES.
-- **Output Excel:** generato dal modello incorporato. Il riferimento di formato è `app/Checklist_procedura_pulita.xlsx`. Le colonne Presente, Altre verifiche e Note riportano esiti ed evidenze.
+- **Output Excel:** generato da `sheetXml` e `refXml` (JSZip, nessun file modello letto a runtime). Dal branch `uniform-layout` il layout segue la checklist manuale `Checklist_pulita.xlsx`, non versionata nel repository: una sezione per documento e una riga per verifica, esito in F, integrazioni manuali in G, note automatiche in H, riepilogo sotto la tabella, foglio Riferimenti invariato (sezione D-ter). `app/Checklist_procedura_pulita.xlsx` corrisponde al layout precedente e non è stato aggiornato.
 - **Configurazione dei controlli:** oggetto `CL` nell'HTML, con le voci di verifica e le tipologie documentali.
 - **Dati di riferimento CUP/CIG/RUP:** oggetto `REF` incorporato nell'HTML, derivato dall'elenco Excel in `app/`. È un dato aggiornabile, non una fonte definitiva sul RUP in carica. Va modificato solo con una patch dedicata.
 - **Prototipo Python:** `python-prototype/Scripts/` è un banco di prova per lettura e classificazione. Non è una dipendenza dell'app.
@@ -47,8 +47,9 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 | DNSH: associazione interna della cella Commento per riga (M7d, uso interno) | sì (`8332bc7`) | sì | da verificare |
 | DNSH: note CUP/CIG per singolo file di checklist (M6b2) | sì (`1921e4a`) | sì | rinviato (vedi sezione E) |
 | DNSH: dettaglio delle firme per singolo file di checklist (M6b3) | sì (`8c9d5b4`) | sì | non verificato (vedi sezione E) |
+| Export Excel con il layout della checklist manuale ed esiti in Marlett (branch `uniform-layout`) | sì (`5b37bf0`, `2ae738a`, `71dbb88`) | sì | parziale: esempio sintetico aperto in Excel desktop dall'utente con esito positivo; prova in Edge da verificare (vedi sezione E) |
 
-Per «Manuale», i collaudi in Edge documentati sono quelli di M6a e M6b1 (sezione E). Le altre voci sono da confermare.
+Per «Manuale», i collaudi in Edge documentati sono quelli di M6a e M6b1 (sezione E); per l'export Excel uniforme è documentata solo la prova dell'esempio sintetico in Excel desktop. Le altre voci sono da confermare.
 
 ## D. Patch DNSH
 
@@ -77,7 +78,33 @@ Il merge `679ae6b` ha solo integrato il commit remoto `9a3d484`, che ha aggiunto
 
 **M5 e M7a non sono validate manualmente in Edge.** Dopo la correzione, le Checklist 3 e 4 reali sono state verificate con test automatici headless sui file autorizzati, tenuti fuori dal repository. Manca il collaudo in Edge.
 
+## D-ter. Export Excel uniforme
+
+Branch `uniform-layout`, creato da `009ccf4`. Le modifiche riguardano solo la rappresentazione dell'Excel (`STY`, `cellsXml`, `sheetXml`, definizione dei titoli di stampa in `buildXlsx`). `propose()`, gli esiti interni, i lettori, la classificazione, CUP/CIG, firme, RUP/DEC, titolari effettivi, DNSH (M1–M7d) e `REF` sono invariati.
+
+| Patch | Commit | Contenuto |
+|---|---|---|
+| Layout | `5b37bf0` Align Excel export with manual checklist layout | Foglio della checklist ricostruito sul modello manuale `Checklist_pulita.xlsx`: una sezione per documento e una riga per verifica, con le diciture del modello («Verifica formale (Doc presente/assente)», «- Correttezza CUP», «- Correttezza CIG», «- Correttezza firma», opzioni barrate, titolari effettivi). Esiti automatici in F; colonna G «Integrazioni/Modifiche necessarie» sempre vuota, da compilare a cura del controllore; note automatiche per singola verifica in una nuova colonna H, distinte dalle richieste di integrazione. CUP e CIG in F1–F2. Intestazione, conteggi e «Verifiche automatiche» nel blocco «Riepilogo del controllo» sotto la tabella. Intestazioni, colori di sezione, unioni, riquadri bloccati, A4 orizzontale e righe 1–2 ripetute in stampa come nel modello. Tutti i controlli sono conservati. Senza corrispondenza nel modello e mantenuti: la sezione «Attestazione della verifica delle procedure di gara nella sezione Procedure di aggiudicazione» (ultima) e le righe DNSH su completezza numerica, compilazione preliminare e non applicabilità motivata (dopo la firma). Foglio Riferimenti invariato. |
+| Stile degli esiti | `2ae738a` Match manual checklist outcome styling | Rimossi i riempimenti verdi, rossi e grigi legati agli esiti, anche nella formattazione condizionale, che ora cambia solo il colore del testo. Le celle esito conservano lo sfondo della propria riga o sezione; bordi, allineamenti e colori del testo invariati. Rimossa la riga della legenda sotto la tabella. Riepilogo invariato. |
+| Simboli Marlett | `71dbb88` Render checklist outcomes with Marlett symbols | Solo in esportazione, ✓ e ✗ sono scritti come «b» e «r» in Marlett, come nel modello; le celle esito vuote usano Marlett e un menu con soli b e r. NA e «–» restano in Arial con il menu ✓/✗/NA. Lo stile è scelto in base all'esito, non all'etichetta della riga (vale anche per «Verifica formale»). Formattazione condizionale per b/r, ✓/✗ e NA solo sul colore del testo, senza riempimenti. Non sono stati introdotti nuovi NA. F1–F2, `propose()`, esiti interni, conteggi del riepilogo e logica dei controlli invariati. |
+
 ## E. Test
+
+### Export Excel uniforme (`5b37bf0`, `2ae738a`, `71dbb88`)
+
+Confronti per significato, non per indirizzo di cella, sugli stessi input sintetici; i comparatori sono stati controllati con alterazioni volute.
+
+| Prova | Esito |
+|---|---|
+| `5b37bf0` rispetto a `009ccf4`: 227 export di regressione e 40 casi sintetici casuali (esiti per documento e verifica, note ricomposte, intestazione, conteggi, «Verifiche automatiche», CUP/CIG, colonna G vuota) | nessuna differenza semantica |
+| `2ae738a` rispetto a `5b37bf0`: stessi 227 export e 40 casi | nessuna differenza oltre ai ritocchi previsti (sfondo delle celle esito uguale a quello della riga, formattazione condizionale senza riempimento, legenda rimossa) |
+| `71dbb88` rispetto a `2ae738a`: 227 export di regressione e 40 casi sintetici, con b/r normalizzati in ✓/✗ nelle sole celle esito | nessuna differenza semantica; note e riepilogo invariati; font, valori e menu come previsto (Marlett e menu b/r su ✓, ✗ e celle vuote; Arial e menu ✓/✗/NA su NA e «–»; F1–F2 in Arial) |
+| Risultati delle suite (M1–M3, M4, M5, M6a, M6b1–M6b3, M7a e correzione, titolari effettivi, RUP/DEC, classificazione, OneDrive/drag & drop) in ciascun passaggio | identici, salvo i percorsi dei file di output; nessun errore JavaScript né richiesta di rete |
+| Struttura dei file (XML valido, apertura con openpyxl, unioni, riquadri bloccati, convalida dati, formattazione condizionale, titoli di stampa) | PASS |
+| Resa con LibreOffice, per `5b37bf0` e `2ae738a` | coerente con il modello; Marlett non disponibile nell'ambiente di test, quindi resa dei simboli di `71dbb88` non osservabile |
+| Prova manuale: esempio sintetico di `71dbb88` aperto dall'utente in Excel desktop | esito positivo riferito dall'utente, che ha autorizzato il push; non sono stati riportati esiti per singole verifiche dei simboli o del menu |
+
+NON TESTATO per l'export Excel uniforme: prova in Edge con download reale; esiti puntuali in Excel desktop della resa Marlett e della selezione dal menu; stampa.
 
 ### M7d (`8332bc7`)
 
@@ -216,6 +243,8 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 - **M7b, limiti della ricostruzione:** tabelle senza griglia (senza bordi o con sole linee orizzontali) non ricostruite; righe a cavallo di pagina non unite (restano «non ricostruita»); celle ambigue non interpretate; nessun uso dei campi modulo; nessuna interpretazione delle risposte; scheda non attribuita sulle pagine di continuazione senza intestazione. La struttura non è ancora usata da M5 né riportata nell'Excel.
 - **M7c, limiti dell'associazione:** campi modulo e caselle grafiche non letti; righe a cavallo di pagina non unite; pagine di continuazione senza intestazione non associate (ruoli non ereditati); tabella riconosciuta solo se M7b ne individua la riga di intestazione. L'opzione unica come testo resta da confermare. Il risultato non è ancora usato da M5 né riportato nelle note o nell'Excel.
 - **M7d, limiti dell'associazione dei commenti:** campi modulo, note fuori tabella, righe a cavallo di pagina e pagine di continuazione senza intestazione non supportati. Il riconoscimento delle istruzioni è conservativo: un'istruzione prestampata senza formula esplicita resta «testo associato» (il PDF non consente di distinguerla da un testo compilato). Nessuna valutazione della sufficienza delle motivazioni; nessuna regola nuova sulle schede pertinenti o sulle risposte che richiedono una motivazione. Il risultato non è usato da M5 né riportato nelle note o nell'Excel.
+- **Export Excel uniforme, scelte manuali:** il font di una cella non cambia dopo una scelta manuale e non sono previste macro. Nelle celle Marlett il menu offre solo b e r, quindi non si può scegliere NA; nelle celle Arial (NA e «–») ✓ e ✗ scelti dal menu restano simboli Unicode.
+- **Export Excel uniforme, altri aspetti:** stampa su più pagine (adattamento alla sola larghezza), mentre `app/LEGGIMI.txt` indica ancora «una pagina A4»; commento del modello manuale non riprodotto; bordi sottili al posto di quelli «hair» del modello. I riferimenti di cella nelle sezioni precedenti (C7, I15, I20, G20, riga 11, prefisso «CUP:» nelle note) descrivono il layout precedente: nel nuovo layout le note sono nella colonna H della riga della verifica e «Verifiche automatiche» è nel riepilogo.
 - **Checklist in documenti illeggibili:** la gestione di checklist potenzialmente presenti in documenti illeggibili o non classificati è da perfezionare. Va resa incerta l'assenza, come previsto dalla regola della riga 11 in `CLAUDE.md`.
 
 ## G. Backlog
@@ -227,8 +256,11 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 - **M7b–M7d:** sul lettore posizionale di M7a: M7b individuazione di tabella, colonne e righe di controllo (completata, `f5ce14a`); M7c risposte per riga (completata per testo nella cella e caselle Unicode, `ee212bd`; caselle grafiche e campi modulo non supportati); M7d associazione dei commenti per riga (completata in forma minima, `8332bc7`, solo risultato interno). Da decidere prima di usare M7b–M7d in note, esiti o Excel: criterio di motivazione sufficiente, righe pertinenti nel caso non applicabile, eventuale uso di ✓/✗.
 - Distinzione delle attestazioni RUP/DEC: due dichiarazioni distinte, ciascuna firmata dal proprio dichiarante.
 - Eventuali miglioramenti della gestione manuale dei documenti non accessibili.
+- Export Excel uniforme: decidere l'integrazione di `uniform-layout` in `integrazione-html`; allineare `app/LEGGIMI.txt`, la documentazione utente e il modello `app/Checklist_procedura_pulita.xlsx` al nuovo layout.
 
 ## H. Prossimo passaggio
+
+Il branch `uniform-layout` (fino a `71dbb88` e al commit di documentazione) è pubblicato sul remoto ma non è integrato in `integrazione-html` né in `main`: l'integrazione richiede una decisione separata. Resta da eseguire la prova in Edge dell'export Excel uniforme.
 
 Nessuna patch avviata. Prima di usare i risultati interni M7b–M7d in note, esiti o Excel servono decisioni funzionali: quali risposte richiedono una motivazione, quali schede sono pertinenti, eventuale uso di ✓/✗. Collaudo in Edge di M7b, M7c e M7d da eseguire. Restano da eseguire il collaudo in Edge di M6b2 (rinviato) e di M6b3. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
 
