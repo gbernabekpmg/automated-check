@@ -509,6 +509,15 @@ function propose(){
    else{const o=[...new Set(txt.flatMap(x=>found(x).cig))];set(d.id+'.cig','✗',o.length?'Riporta il CIG '+o.join(', ')+' invece di '+cig:'CIG non riportato (solo CUP o nessun codice)')}
    const o=[...new Set(txt.flatMap(x=>found(x).cig))];if(o.length)parts.push('CIG nel testo: '+o.join(', '));
   }
+  /* M6b2: dettaglio CUP/CIG per file delle checklist DNSH, solo nelle note (esiti delle celle invariati); un PDF con più schede resta un'unica voce. Con un solo file, codice diverso, non rilevato o non verificabile sono già nella nota di categoria */
+  if(d.id==='dnc'&&(cup||cig)){const R6=[];
+   for(const x of F){const f=x.name.split('/').pop();
+    if(x.scan||x.state!=='letto'){if(F.length>1)R6.push(f+': '+[cup&&'CUP',cig&&'CIG'].filter(Boolean).join(' e ')+' non verificabil'+(cup&&cig?'i':'e')+' automaticamente (scansione o file non leggibile)');continue}
+    const q=[];for(const[k,G,L]of[['CUP',cup,found(x).cup],['CIG',cig,found(x).cig]]){if(!G)continue;const o=L.filter(c=>c!==G);
+     if(has(x,G)){if(o.length)q.push(k+' '+G+' presente, con anche '+o.join(', ')+' (da verificare, nessun collegamento dedotto)')}
+     else if(F.length>1)q.push(o.length?k+' diverso: atteso '+G+', rilevato '+o.join(', '):k+' '+G+' non rilevato')}
+    if(q.length)R6.push(f+': '+q.join('; '))}
+   const id=d.id+(cup?'.cup':'.cig');if(R6.length&&P[id])P[id].n=(P[id].n?P[id].n+'\n':'')+'Dettaglio CUP/CIG per file:\n'+R6.map(x=>'– '+x).join('\n')}
   if(d.ck.includes('firma')){
    const bad=sigs.filter(s=>s.ok===false),need=EXP[d.id]||1,wantRup=/\bRUP\b/.test(d.fir)&&!!rup;
    const rupSig=wantRup&&F.some(x=>sigMatch(rup,x)),rupTxt=wantRup&&txt.some(x=>nameIn(rup,toks(x)));
