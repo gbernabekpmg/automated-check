@@ -532,6 +532,22 @@ function propose(){
    else set(d.id+'.firma','',rn+'Solo '+signers.length+' firma digitale su '+need+' attese ('+d.fir+'): '+signers.join('; '));
    if(sigs.length)parts.push('Firme: '+sigs.map(s=>s.who+(s.ok===true?' ✓':s.ok===false?' ✗':'')).join('; '));
   }
+  /* M6b3: dettaglio firme per file delle checklist DNSH, solo nelle note (esiti invariati). Dati PAdES/CAdES già in memoria: il controllo disponibile è il solo riscontro dell'impronta, non certificato, revoca o catena. Un PDF con più schede resta un'unica voce; le firme di un file non coprono gli altri */
+  if(d.id==='dnc'&&P['dnc.firma']){const pf=P['dnc.firma'],need=EXP.dnc||1,cn=s=>String(s.who).replace(/\s*\(.*$/,'').trim(),idf=s=>!!cn(s)&&cn(s)!=='?'&&cn(s)!=='firmatario non identificato',sameP=(n,s)=>!!n&&idf(s)&&nameIn(n,new Set(nrm(cn(s))));
+   const nU=sigs.filter(s=>s.ok!==false&&!idf(s)).length,sJ=signers.filter(w=>idf({who:w})).join('; ')+(nU?(signers.some(w=>idf({who:w}))?'; ':'')+nU+' firm'+(nU===1?'a':'e')+' con firmatario non identificato':'');
+   pf.n=pf.n.replace('Firmato da '+signers.join('; ')+':','Firmato da '+sJ+':').replace('Firme digitali integre: '+signers.join('; ')+'. Verificare che corrispondano a: '+d.fir,'Firmatari digitali rilevati nell\'insieme dei file: '+sJ+' (il controllo eseguito riguarda solo l\'impronta: vedi dettaglio per file). Verificare per ciascun file che corrispondano a: '+d.fir)
+    .replace('Solo '+signers.length+' firma digitale su '+need+' attese ('+d.fir+'): '+signers.join('; '),'Firmatari digitali rilevati nell\'insieme dei file: '+sJ+' (le firme non si sommano tra checklist: vedi dettaglio per file; previste '+need+' per checklist: '+d.fir+')');
+   const R7=F.map(x=>{const f=x.name.split('/').pop(),sg=x.sigs.filter(s=>s.kind!=='Marca temporale'),ts=x.sigs.length-sg.length,o=[];
+    if(!sg.length)o.push(x.sigChk||x.chk||x.state!=='letto'?'verifica della firma digitale non eseguibile'+(x.sigMsg?' ('+x.sigMsg+')':''):'nessuna firma digitale rilevata (non esclude una firma autografa)');
+    else{const nm=new Map;for(const s of sg)if(idf(s))nm.set(nrm(cn(s)).sort().join(' '),cn(s));const un=sg.filter(s=>!idf(s)).length;
+     o.push('firma digitale rilevata ('+[...new Set(sg.map(s=>s.kind))].join(', ')+', '+sg.length+' firm'+(sg.length===1?'a':'e')+'): '+(nm.size?'firmatari identificati: '+[...nm.values()].join('; '):'nessun firmatario identificato')+(un?'; '+un+' firm'+(un===1?'a':'e')+' con firmatario non identificato':''));
+     const ok=sg.filter(s=>s.ok===true).length,ko=sg.filter(s=>s.ok===false),nd=sg.filter(s=>s.ok!==true&&s.ok!==false);
+     o.push('controllo di integrità (solo impronta, certificato, revoca e catena non verificati): '+[ok&&'impronta coincidente in '+ok+' firm'+(ok===1?'a':'e'),ko.length&&'difformità rilevata in '+ko.length+' firm'+(ko.length===1?'a':'e')+' ('+[...new Set(ko.map(s=>s.why))].join('; ')+')',nd.length&&'integrità non determinabile in '+nd.length+' firm'+(nd.length===1?'a':'e')+' ('+[...new Set(nd.map(s=>s.why||'motivo non indicato'))].join('; ')+')'].filter(Boolean).join('; '))}
+    if(ts)o.push(ts+' marc'+(ts===1?'a':'he')+' temporal'+(ts===1?'e':'i')+' (non conteggiat'+(ts===1?'a':'e')+' come firma)');
+    const rs=sg.filter(s=>sameP(rup,s)),ds2=!rs.length&&dr?sg.filter(s=>sameP(dr,s)):[];
+    o.push('RUP: '+(!rup?'riferimento non disponibile, da verificare':rs.length?'il RUP da elenco '+rup+' risulta tra i firmatari identificati'+(rs.some(s=>s.ok===false)?' (con difformità di integrità)':''):ds2.length?'firmatario coerente con il RUP dichiarato '+dr+', discrepanza con il RUP da elenco '+rup+' da verificare':'RUP da elenco '+rup+' non identificato tra i firmatari, da verificare'+(x.state==='letto'&&nameIn(rup,toks(x))?' (il nome nel testo non dimostra la firma)':'')));
+    return '– '+f+': '+o.join('; ')+'; operatore economico: ruolo da verificare'});
+   pf.n=(pf.n?pf.n+'\n':'')+'Dettaglio firme per file:\n'+R7.join('\n')}
   if(d.id==='dnc'||d.id==='dna'){const ds=dnshState();parts.push(dnshDesc(ds))}
   if(d.id==='tea')parts.push(F.length+' attestazion'+(F.length===1?'e':'i')+': devono essere tante quanti i componenti dell\'RTI');
   if(scan.length)parts.push(scan.length+' scansion'+(scan.length===1?'e':'i')+': testo non leggibile');
