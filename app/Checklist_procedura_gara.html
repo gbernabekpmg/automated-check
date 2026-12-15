@@ -706,6 +706,7 @@ async function dnshPos(d){
   let gr=null;try{gr=dnshGrid(await pg.getOperatorList(),vp)}catch(e){console.warn('dnshPos: linee della pagina non leggibili: '+d.name,e)}P.push({pg:i,rot:vp.rotation,fr:it,no,gr})}}
  finally{try{pdf.destroy()}catch(e){}}
  const r=dnshPosHd(L);try{r.tab=dnshTab(P,L,r)}catch(e){r.tab={err:String(e&&e.message||e)};console.warn('dnshPos: struttura delle tabelle non ricostruita: '+d.name,e)}
+ try{r.risp=dnshRisp(r.tab,d.name)}catch(e){r.risp={err:String(e&&e.message||e),righe:[],tabelle:[]};console.warn('dnshPos: risposte non associate: '+d.name,e)}
  return r;
 }
 /* intestazioni da righe visive: «Scheda N – Nome» anche con prefisso (DNSH, Regime N, Checklist DNSH), numero nella cella o riga successiva,
@@ -823,6 +824,67 @@ function dnshTab(P,L,hd){const out=[],seen=new Set;
    out.push({pg:p.pg,rot:p.rot,scheda:sk,schedaMotivo:sk?'intestazione M7a sulla pagina':hk.length>1||hl.length>1?'più intestazioni sulla pagina: scheda non attribuita':hk.length?'posizione dell\'intestazione rispetto alla tabella non determinabile':'nessuna intestazione di scheda sulla pagina',
     griglia:{colX:g.colX,rigaY:g.rigaY},stato:!ok?'non ricostruita':ok===r.celle.length?'ricostruita':'parziale',intestazione:r.intestazione,intestazioneRipetuta:rip,fuoriCella:r.fuoriCella,celle:r.celle})}}
  return{pagine:out};
+}
+/* M7c · Associazione domanda-risposta sulle celle M7b (solo risultato interno d.dpos.risp: nessun uso negli esiti, nelle note, nell'HTML o nell'Excel).
+   Ruoli delle colonne solo dalla riga di intestazione della stessa tabella; risposta solo dalla cella Esito della stessa riga, mai dal testo lineare.
+   Nessuno stato equivale a una verifica della compilazione o della correttezza della risposta. */
+const DR_Q=/^(?:elemento\s+di\s+controllo|domanda)\b/i,DR_A=/^(?:esito|risposta)\b/i,DR_N=/^(?:n\s*[.°º]?|nr\.?|numero)$/i,
+ DR_OPT=[['NON_APPLICABILE',/^non\s+applicabile/i],['SI',/^s[iìí](?![\p{L}\d])/iu],['NO',/^no(?![\p{L}\d])/iu]],DR_BOX=/[☐☑☒]/;
+/* ruoli delle colonne: una sola colonna domanda e una sola colonna risposta, ciascuna con intestazione in una sola colonna */
+function dnshCols(p){
+ if(!p.celle||!p.celle.length)return{err:p.motivo||'tabella non ricostruita'};
+ if(p.intestazione==null)return{err:'intestazione delle colonne non riconoscibile: ruoli non determinabili (non ereditati da altre pagine)'};
+ const H=p.celle.filter(c=>c.riga==='intestazione'),pick=rx=>H.filter(c=>rx.test(c.testo.trim())),q=pick(DR_Q),a=pick(DR_A),n=pick(DR_N);
+ if(q.length!==1||a.length!==1)return{err:`colonne non determinabili: ${q.length} intestazioni di domanda e ${a.length} di risposta (attesa una per tipo)`};
+ if(q[0].cs>1||a[0].cs>1||q[0].stato!=='ricostruita'||a[0].stato!=='ricostruita')return{err:'intestazione della domanda o della risposta unita su più colonne o non ricostruita'};
+ return{q:q[0].c,a:a[0].c,n:n.length===1&&n[0].cs===1?n[0].c:null};
+}
+/* contenuto della cella risposta: opzione unica come testo, casella Unicode selezionata, opzioni prestampate, più selezioni, testo aggiuntivo */
+function dnshAnsCell(c){
+ if(!c)return{risposta:null,stato:'non_determinabile',fonte:null,motivo:'cella della risposta non individuata'};
+ if(c.stato==='senza testo estratto')return{risposta:null,stato:'senza_testo',fonte:null,motivo:'nessun testo estratto nella cella della risposta: non dimostra che la risposta manchi'};
+ if(c.stato==='ambigua')return{risposta:null,stato:'ambigua',fonte:null,motivo:'cella della risposta ambigua: '+c.motivo};
+ if(c.stato!=='ricostruita')return{risposta:null,stato:'non_ricostruita',fonte:null,motivo:'cella della risposta '+c.stato+(c.motivo?': '+c.motivo:'')};
+ const t=c.testo.replace(/\s+/g,' ').trim(),opt=s=>{for(const[k,rx]of DR_OPT){const m=rx.exec(s);if(m)return{k,rest:s.slice(m[0].length)}}return null};
+ if(DR_BOX.test(t)){
+  const pre=t.split(DR_BOX)[0].trim(),bx=[...t.matchAll(/([☐☑☒])([^☐☑☒]*)/g)].map(m=>({on:m[1]!=='☐',o:opt(m[2].trim()),l:m[2].trim()})),on=bx.filter(b=>b.on);
+  if(pre||bx.some(b=>!b.o||b.o.rest.replace(/^[\s\/|,;.\-–]+|[\s\/|,;.\-–]+$/g,'')))return{risposta:null,stato:'ambigua',fonte:'casella',motivo:'caselle con testo non riconducibile alle sole opzioni'};
+  if(!on.length)return{risposta:null,stato:'non_determinabile',fonte:'casella',motivo:'opzioni con caselle, nessuna selezione rilevata'};
+  if(on.length>1)return{risposta:null,stato:'ambigua',fonte:'casella',motivo:'più caselle selezionate'};
+  return{risposta:on[0].o.k,stato:'selezione_rilevata',fonte:'casella',motivo:'casella selezionata nella cella della risposta'}}
+ const o=opt(t);
+ if(!o)return{risposta:null,stato:'non_determinabile',fonte:'testo',motivo:'testo non riconducibile a una opzione'};
+ const r=o.rest.trim();
+ if(!r||/^[.;:]$/.test(r))return{risposta:o.k,stato:'estratta_da_confermare',fonte:'testo',motivo:'opzione unica nella cella della risposta'};
+ /* elenco di opzioni (Sì / No / Non applicabile): modello non compilato o selezione non leggibile */
+ let s=t,k=0;for(;;){s=s.replace(/^[\s\/|,;\-–]+/,'');if(!s)break;const x=opt(s);if(!x)break;k++;s=x.rest}
+ if(!s&&k>1)return{risposta:null,stato:'non_determinabile',fonte:'testo',motivo:'opzioni prestampate senza selezione'};
+ return{risposta:null,stato:'ambigua',fonte:'testo',motivo:'opzione seguita da testo aggiuntivo: «'+o.k+'» non confermabile come risposta'};
+}
+/* associazione per riga: una cella domanda e una sola cella risposta nelle stesse righe; righe descrittive escluse */
+function dnshRisp(tab,file){
+ if(!tab||tab.err)return{err:'struttura delle tabelle non disponibile'+(tab&&tab.err?': '+tab.err:''),righe:[],tabelle:[]};
+ const righe=[],tabelle=[];
+ tab.pagine.forEach((p,ti)=>{const ro=dnshCols(p);
+  if(ro.err){tabelle.push({pagina:p.pg,tabella:ti,scheda:p.scheda,ruoli:null,motivo:ro.err});return}
+  tabelle.push({pagina:p.pg,tabella:ti,scheda:p.scheda,ruoli:{domanda:ro.q,risposta:ro.a,numero:ro.n},motivo:''});
+  const C=p.celle,at=(r,c)=>C.find(x=>x.r<=r&&r<x.r+x.rs&&x.c<=c&&c<x.c+x.cs),nR=p.griglia.rigaY.length-1;
+  for(const Q of C.filter(x=>x.riga==='dati'&&x.r>p.intestazione&&x.c<=ro.q&&ro.q<x.c+x.cs).sort((a,b)=>a.r-b.r)){
+   const base={file,pagina:p.pg,tabella:ti,scheda:p.scheda,riga:Q.r,numero:null,domanda:Q.testo,cellaDomanda:{r:Q.r,c:Q.c},cellaRisposta:null,testoOriginale:null,risposta:null,stato:'',fonte:null,motivo:''};
+   const A=[];for(let r=Q.r;r<Q.r+Q.rs;r++){const a=at(r,ro.a);if(a&&!A.includes(a))A.push(a)}
+   /* riga descrittiva: una sola cella copre la domanda e la risposta */
+   if(A.length===1&&A[0]===Q){righe.push({...base,stato:'riga_descrittiva',motivo:'cella unita su domanda e risposta: riga descrittiva, nessuna risposta attesa in questa cella'});continue}
+   if(ro.n!=null){const n=at(Q.r,ro.n);if(n&&n!==Q&&n.r>=Q.r&&n.r+n.rs<=Q.r+Q.rs&&n.stato==='ricostruita')base.numero=n.testo}
+   const no=(s,m)=>righe.push({...base,stato:s,motivo:m});
+   if(A.length!==1){no('non_associata',A.length?'più celle della risposta per la stessa domanda':'cella della risposta assente');continue}
+   const a=A[0];base.cellaRisposta={r:a.r,c:a.c};base.testoOriginale=a.testo;
+   if(a.r<Q.r||a.r+a.rs>Q.r+Q.rs){no('non_associata','cella della risposta unita su più domande');continue}
+   if(a.cs>1){no('non_associata','cella della risposta unita ad altre colonne');continue}
+   if(Q.stato==='non ricostruita'||a.stato==='non ricostruita'||(Q.r+Q.rs===nR&&Q.stato!=='ricostruita'&&Q.stato!=='senza testo estratto')){no('non_ricostruita','riga non chiusa (possibile riga a cavallo di pagina): '+(Q.stato==='non ricostruita'?Q.motivo:a.motivo));continue}
+   if(Q.stato==='ambigua'){no('ambigua','cella della domanda ambigua: '+Q.motivo);continue}
+   if(Q.stato!=='ricostruita'){no('non_associata','cella della domanda '+Q.stato);continue}
+   const x=dnshAnsCell(a);righe.push({...base,...x})}});
+ return{righe,tabelle};
 }
 /* avvio della lettura strutturale per le checklist DNSH non ancora lette; al termine il riquadro verifiche viene ricalcolato */
 function dnshPosLoad(){
