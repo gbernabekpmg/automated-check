@@ -1,6 +1,6 @@
 # Stato del progetto automated-check
 
-Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: M7c, commit `ee212bd` «Add DNSH question-answer cell association». M7b: `f5ce14a` «Add structural DNSH checklist table reconstruction». M6b3: `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
+Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: M7d, commit `8332bc7` «Add DNSH per-row comment association». M7c: `ee212bd` «Add DNSH question-answer cell association». M7b: `f5ce14a` «Add structural DNSH checklist table reconstruction». M6b3: `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
 
 Questo documento riassume lo stato operativo. Il codice e la cronologia Git sono la fonte definitiva: prima di ogni modifica verificare branch, HEAD e `git status --short`.
 
@@ -44,6 +44,7 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 | DNSH: riconoscimento posizionale delle intestazioni delle schede | sì (M7a) | sì | da verificare |
 | DNSH: ricostruzione strutturale delle tabelle delle checklist (M7b, uso interno) | sì (`f5ce14a`) | sì | da verificare |
 | DNSH: associazione interna domanda-risposta per riga (M7c, uso interno) | sì (`ee212bd`) | sì | da verificare |
+| DNSH: associazione interna della cella Commento per riga (M7d, uso interno) | sì (`8332bc7`) | sì | da verificare |
 | DNSH: note CUP/CIG per singolo file di checklist (M6b2) | sì (`1921e4a`) | sì | rinviato (vedi sezione E) |
 | DNSH: dettaglio delle firme per singolo file di checklist (M6b3) | sì (`8c9d5b4`) | sì | non verificato (vedi sezione E) |
 
@@ -60,6 +61,7 @@ Per «Manuale», i collaudi in Edge documentati sono quelli di M6a e M6b1 (sezio
 | M7a, correzione | «Fix DNSH checklist header recognition on real PDFs» | Problema reale: due checklist DNSH reali (Checklist 3 e 4) restavano «identificativo della scheda non determinabile». Causa comune: un paragrafo descrittivo con la stessa linea di base dell'intestazione, che inizia più a sinistra e la copre orizzontalmente. M4 scartava la riga di testo lineare risultante (oltre 200 caratteri); in `dnshPos` lo scarto negativo tra i frammenti li fondeva in un'unica cella che non iniziava con «Scheda». Correzione in `dnshPos`: un frammento sovrapposto al segmento corrente per più di un'altezza di carattere apre una nuova cella. Nessuna eccezione per numero, nome o file. |
 | M7b | `f5ce14a` Add structural DNSH checklist table reconstruction | Ricostruzione delle tabelle delle checklist DNSH da griglie PDF e frammenti testuali, solo come struttura interna `d.dpos.tab`. `dnshPos` (estesa) legge nella stessa lettura anche le linee grafiche della pagina (`getOperatorList`), senza rileggere il PDF. Nuove funzioni: `dnshGrid` (linee orizzontali e verticali da tratti e rettangoli sottili, con trasformazioni, save/restore e rotazione; nessun bordo inventato; cornici e riquadri di una sola cella esclusi), `dnshCells` (celle chiuse sui quattro lati, celle unite solo con bordi determinabili; testo assegnato per singolo frammento interamente contenuto in una cella; righe in ordine visivo), `dnshTab` (risultato per pagina e griglia). Stati delle celle: ricostruita, senza testo estratto (non prova che la cella sia vuota), ambigua (frammento oltre il bordo, blocchi sovrapposti, bordo parziale), non leggibile, non ricostruita (cella non chiusa, ad esempio riga aperta a inizio o fine pagina). Riga di intestazione e intestazioni ripetute riconosciute. Scheda attribuita solo dall'intestazione M7a con lo stesso numero sulla pagina, mai dal nome del file; altrimenti nulla. Nessuna modifica a esiti, note, riquadro HTML o Excel; `readPdf`, `dnshPosHd`, M4, M5 e regola delle 4 schede invariati. |
 | M7c | `ee212bd` Add DNSH question-answer cell association | Associazione interna tra domanda e cella della risposta della stessa riga, a partire dalle celle M7b; risultato in `d.dpos.risp` (righe e tabelle). Nuove funzioni: `dnshCols` (ruoli delle colonne solo dall'intestazione della stessa tabella: domanda «Elemento di controllo»/«Domanda», risposta «Esito»/«Risposta», «Verifica» esclusa; una sola colonna per tipo; nessuna posizione fissa, nessuna eredità da altre pagine), `dnshAnsCell` (classificazione della cella della risposta; nome distinto dalla funzione `dnshAns` di M5, invariata), `dnshRisp` (associazione per riga); in `dnshPos` solo la chiamata finale, senza riletture. Stati: `estratta_da_confermare` (opzione unica scritta come testo: non distinguibile da un modello precompilato), `selezione_rilevata` (una sola casella Unicode ☒ con l'opzione), `non_determinabile` (opzioni prestampate, caselle vuote, testo non riconducibile a un'opzione), `ambigua` (più caselle selezionate, opzione seguita da testo, cella ambigua), `senza_testo` (nessun testo estratto: non equivale a risposta mancante), `non_ricostruita` (riga aperta), `non_associata` (cella della risposta unita su più domande o più celle per una domanda), `riga_descrittiva`. Nessuno stato certifica la corretta compilazione. Nessuna modifica a M5, note, esiti, HTML o Excel. |
+| M7d | `8332bc7` Add DNSH per-row comment association | Associazione interna della cella Commento alla domanda della stessa riga, a partire dalle strutture M7b (`d.dpos.tab`) e M7c (`d.dpos.risp`); risultato in `d.dpos.comm`. Nessuna rilettura dei PDF. Nuove funzioni: `dnshCommCol` (colonna «Commento», «Note» o «Motivazione» solo da un'intestazione univoca della stessa tabella, su una sola colonna; con più colonne candidate nessuna scelta) e `dnshCommRisp` (una voce per riga di M7c, righe descrittive escluse; testo associato solo tramite pagina, tabella e riga della domanda, mai spostato da altre righe o dalla cella della risposta); in `dnshPos` una chiamata isolata dopo M7c, il cui errore non invalida M7a–M7c. Risposta e stato della risposta copiati da M7c senza modifiche, separati dallo stato del commento. Stati: `testo_associato` (testo letto nella cella corretta: non significa che la motivazione sia stata fornita o verificata; può includere istruzioni prestampate non riconosciute), `istruzione_riconoscibile` (solo cella di soli puntini, trattini o linee, o formula esplicita di richiesta della motivazione), `nessun_testo_estratto` (non significa motivazione assente), `associazione_ambigua` (testo conservato ma non attribuito), `testo_non_leggibile`, `struttura_non_disponibile`. Nessuna valutazione della sufficienza, nessun «motivazione mancante», ✓ o ✗. Nessuna modifica a M5, note, esiti, interfaccia o Excel. |
 
 ## D-bis. Patch CUP/CIG
 
@@ -76,6 +78,18 @@ Il merge `679ae6b` ha solo integrato il commit remoto `9a3d484`, che ha aggiunto
 **M5 e M7a non sono validate manualmente in Edge.** Dopo la correzione, le Checklist 3 e 4 reali sono state verificate con test automatici headless sui file autorizzati, tenuti fuori dal repository. Manca il collaudo in Edge.
 
 ## E. Test
+
+### M7d (`8332bc7`)
+
+| Prova | Esito |
+|---|---|
+| 18 fixture sintetiche: commento su più righe; intestazioni «Note» e «Motivazione», doppia colonna e colonna assente; segnaposto espliciti e testo legittimo tra parentesi o con verbo iniziale; cella senza testo; testo verticale o oltre il bordo; commento unito su più domande o alla risposta; righe descrittive e riga aperta; testo in un'altra riga o nella cella Esito non spostato; stato della risposta (da confermare, selezione rilevata, ambigua) invariato | 18/18 PASS; strutture M7a–M7c identiche alla base |
+| Isolamento di un guasto simulato in M7d | PASS: risultati M7a–M7c invariati, errore registrato solo in `d.dpos.comm` |
+| Checklist 3 e 4 reali (sola lettura, fuori dal repository) | colonna Commento riconosciuta; associazione per riga eseguita; M7a–M7c identici alla base |
+| Regressioni prima/dopo rispetto a `bed470c`: M1–M3 24/24, M4 25/26 (caso 12 preesistente, invariato), M5 27/27, M6a 50/50, M6b1 32/32 e 20/20, M6b2, M6b3 e A/B titolari effettivi invariati, M7a 30/30, correzione M7a 24/24, titolari effettivi 21/21, RUP/DEC e classificazione invariati, OneDrive/drag & drop 12/12 | nessuna nuova regressione; nessun errore JavaScript né richiesta di rete |
+| Excel (227 file) | identici alla base `bed470c` |
+
+NON TESTATO per M7d: collaudo manuale in Edge.
 
 ### M7c (`ee212bd`)
 
@@ -201,6 +215,7 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 - **Motivazioni per riga:** il controllo delle motivazioni riga per riga non è implementato.
 - **M7b, limiti della ricostruzione:** tabelle senza griglia (senza bordi o con sole linee orizzontali) non ricostruite; righe a cavallo di pagina non unite (restano «non ricostruita»); celle ambigue non interpretate; nessun uso dei campi modulo; nessuna interpretazione delle risposte; scheda non attribuita sulle pagine di continuazione senza intestazione. La struttura non è ancora usata da M5 né riportata nell'Excel.
 - **M7c, limiti dell'associazione:** campi modulo e caselle grafiche non letti; righe a cavallo di pagina non unite; pagine di continuazione senza intestazione non associate (ruoli non ereditati); tabella riconosciuta solo se M7b ne individua la riga di intestazione. L'opzione unica come testo resta da confermare. Il risultato non è ancora usato da M5 né riportato nelle note o nell'Excel.
+- **M7d, limiti dell'associazione dei commenti:** campi modulo, note fuori tabella, righe a cavallo di pagina e pagine di continuazione senza intestazione non supportati. Il riconoscimento delle istruzioni è conservativo: un'istruzione prestampata senza formula esplicita resta «testo associato» (il PDF non consente di distinguerla da un testo compilato). Nessuna valutazione della sufficienza delle motivazioni; nessuna regola nuova sulle schede pertinenti o sulle risposte che richiedono una motivazione. Il risultato non è usato da M5 né riportato nelle note o nell'Excel.
 - **Checklist in documenti illeggibili:** la gestione di checklist potenzialmente presenti in documenti illeggibili o non classificati è da perfezionare. Va resa incerta l'assenza, come previsto dalla regola della riga 11 in `CLAUDE.md`.
 
 ## G. Backlog
@@ -209,13 +224,13 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
   - M6b1: completata (`dbdd69f`, `ce61426`);
   - M6b2: completata (`1921e4a`), collaudo in Edge rinviato;
   - M6b3: completata (`8c9d5b4`), collaudo in Edge non verificato.
-- **M7b–M7d:** sul lettore posizionale di M7a: M7b individuazione di tabella, colonne e righe di controllo (completata, `f5ce14a`); M7c risposte per riga (completata per testo nella cella e caselle Unicode, `ee212bd`; caselle grafiche e campi modulo non supportati); M7d motivazioni ed esiti per riga. Da decidere prima di M7d: criterio di motivazione sufficiente, righe pertinenti nel caso non applicabile, eventuale uso di ✓/✗.
+- **M7b–M7d:** sul lettore posizionale di M7a: M7b individuazione di tabella, colonne e righe di controllo (completata, `f5ce14a`); M7c risposte per riga (completata per testo nella cella e caselle Unicode, `ee212bd`; caselle grafiche e campi modulo non supportati); M7d associazione dei commenti per riga (completata in forma minima, `8332bc7`, solo risultato interno). Da decidere prima di usare M7b–M7d in note, esiti o Excel: criterio di motivazione sufficiente, righe pertinenti nel caso non applicabile, eventuale uso di ✓/✗.
 - Distinzione delle attestazioni RUP/DEC: due dichiarazioni distinte, ciascuna firmata dal proprio dichiarante.
 - Eventuali miglioramenti della gestione manuale dei documenti non accessibili.
 
 ## H. Prossimo passaggio
 
-Diagnostica M7d (associazione delle motivazioni nella colonna Commento, sulle strutture M7b e M7c). Collaudo in Edge di M7b e M7c da eseguire. Restano da eseguire il collaudo in Edge di M6b2 (rinviato) e di M6b3. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
+Nessuna patch avviata. Prima di usare i risultati interni M7b–M7d in note, esiti o Excel servono decisioni funzionali: quali risposte richiedono una motivazione, quali schede sono pertinenti, eventuale uso di ✓/✗. Collaudo in Edge di M7b, M7c e M7d da eseguire. Restano da eseguire il collaudo in Edge di M6b2 (rinviato) e di M6b3. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
 
 ## Come aggiornare questo file
 
