@@ -936,9 +936,11 @@ function teCheck(){
  const cigKo=x=>!!G&&found(x).cig.length>0&&!has(x,G);
  /* M6b1: un CIG diverso non esclude il documento; i suoi dati restano utilizzabili ma con pertinenza al fascicolo da verificare (mai ✓ né ✗ dalla sola discordanza) */
  const cigO=x=>G?found(x).cig.filter(c=>c!==G):[],cigN=x=>{const o=cigO(x);return!o.length?'':cigKo(x)?' – CIG '+o.join(', ')+' diverso da quello della procedura: pertinenza al fascicolo da verificare':' – riporta anche il CIG '+o.join(', ')+' oltre a quello della procedura (nessun collegamento dedotto)'};
- const C=tes.map(d=>({...teCom(d),ko:cigKo(d),cn:cigN(d)})),A=tea.map(d=>({...teAtt(d),ko:cigKo(d),cn:cigN(d)})),prim=C.filter(c=>c.st==='ok'),mode=prim.length?'Comunicazione':tea.length?'attestazioni TE/RL':'',R=[];
+ const C=tes.map(d=>({...teCom(d),ko:cigKo(d),cn:cigN(d)})),A=tea.map(d=>({...teAtt(d),ko:cigKo(d),cn:cigN(d)})),Cd=C.filter(c=>c.st==='ok'&&c.ko),prim=C.filter(c=>c.st==='ok'&&!c.ko),mode=prim.length?'Comunicazione':tea.length?'attestazioni TE/RL':Cd.length?'Comunicazione con CIG discordante, da verificare':'',R=[];
+ /* una Comunicazione con CIG discordante non è mai fonte principale: resta il fallback sulle attestazioni; i suoi TE si aggiungono solo come dati da verificare, senza sostituire quelli già ricavati */
  for(const c of prim)for(const t of c.te)if(!R.some(x=>x.oe===c.oe&&['cf','nome'].includes(tePair(x,t))))R.push({...t,oe:c.oe,f:c.f,rel:!t.unc&&!c.why.length&&!c.ko,inc:c.ko?c.f:''});
  if(!prim.length)for(const a of A)if(a.st==='ok')for(const t of a.te)if(!R.some(x=>['cf','nome'].includes(tePair(x,t))))R.push({...t,oe:a.oe,f:a.f,rel:false,inc:a.ko?a.f:''});
+ if(!prim.length)for(const c of Cd)for(const t of c.te)if(!R.some(x=>['cf','nome'].includes(tePair(x,t))))R.push({...t,oe:c.oe,f:c.f,rel:false,inc:c.f,cd:1});
  const nTe=t=>t.n+cfM(t.cf);
  /* righe 1 e 5 */
  const notTes=C.map(c=>c.f+': '+(c.st==='illeggibile'?'presente ma illeggibile ('+c.why.join('; ')+'): TE non estratti, verifica manuale':
@@ -954,11 +956,11 @@ function teCheck(){
     out.push(t.n+': '+(!b?'non presente nella Comunicazione (divergenza da verificare)':b[1]==='cf'?'riscontrato nella Comunicazione (CF coincidente)':b[1]==='nome'?'riscontrato nella Comunicazione (nominativo)':b[1]==='parz'?'nominativo parziale, da verificare':'stesso nominativo ma CF diverso: da verificare'))}
    for(const x of a.decl)if(x.q&&x.q!=='titolare effettivo'){const b=RT.find(y=>['cf','nome'].includes(tePair(y,x)));out.push(x.n+' ('+x.q+'): '+(b?'risulta TE nella Comunicazione':'non indicato come TE nella Comunicazione (nessuna verifica di titolarità richiesta)'))}
    if(out.length)s+=' – confronto con la Comunicazione: '+out.join('; ')}
-  else s+=' – fonte secondaria (Comunicazione '+(tes.length?'non utilizzabile':'assente')+')';
+  else s+=' – fonte secondaria ('+(Cd.length?'Comunicazione con CIG diverso da quello della procedura: non usata come termine di confronto':'Comunicazione '+(tes.length?'non utilizzabile':'assente'))+')';
   return s}).join('\n');
  /* riga 6: confronto con la sezione TE delle dichiarazioni RUP/DEC */
  let e='',why=[];const K=[];
- const why0=!tes.length?'Comunicazione assente':!prim.length?'Comunicazione presente ma '+C.map(c=>c.st).join('/'):'';
+ const why0=!tes.length?'Comunicazione assente':!prim.length?'Comunicazione presente ma '+C.map(c=>c.ko&&c.st==='ok'?'con CIG diverso da quello della procedura, pertinenza al fascicolo da verificare':c.st).join('/'):'';
  if(coiAll.length){
   if(!R.length)why.push('Nessun titolare effettivo ricavabile dai documenti'+(why0?' ('+why0+(tea.length?'; nessun TE esplicito nelle attestazioni TE/RL leggibili':'')+')':'')+': confronto con le dichiarazioni RUP/DEC da fare a mano');
   else for(const d of coiAll){const f=short(d.name);
@@ -978,8 +980,8 @@ function teCheck(){
    const ex=s.E.filter(x=>!used.has(x));
    K.push({f,ok:good&&!pk,ko:pk?0:ko.length});why.push(f+': '+res.join('; ')+(ex.length?' · nominativi aggiuntivi (nessuna bocciatura): '+ex.map(x=>x.n+(x.oe?' – '+x.oe.n:'')).join('; '):'')+pn)}
   if(R.length){if(K.some(k=>k.ko))e='✗';else if(prim.length&&K.length&&K.every(k=>k.ok)&&C.every(c=>c.st==='ok'))e='✓'}
-  if(R.length&&!prim.length)why.unshift('Fonte: TE esplicitamente indicati nelle attestazioni TE/RL ('+why0+'); esito da verificare');
-  else if(R.length&&C.some(c=>c.st!=='ok'))why.unshift('Fonte: Comunicazione (alcune Comunicazioni non utilizzabili: '+C.filter(c=>c.st!=='ok').map(c=>c.f+' '+c.st).join(', ')+')');
+  if(R.length&&!prim.length)why.unshift('Fonte: '+[R.some(t=>!t.cd)&&'TE esplicitamente indicati nelle attestazioni TE/RL',R.some(t=>t.cd)&&'TE della Comunicazione con CIG discordante, solo come dati da verificare'].filter(Boolean).join('; ')+' ('+why0+'); esito da verificare');
+  else if(R.length&&C.some(c=>c.st!=='ok'||c.ko))why.unshift('Fonte: Comunicazione (alcune Comunicazioni non utilizzabili: '+C.filter(c=>c.st!=='ok'||c.ko).map(c=>c.f+' '+(c.st==='ok'?'CIG discordante, pertinenza da verificare':c.st)).join(', ')+')');
  }
  const sum=coiAll.length&&(tes.length||tea.length)?'Titolari effettivi'+(mode?' (fonte: '+mode+')':'')+': '+R.length+' individuat'+(R.length===1?'o':'i')+' – confronto con le dichiarazioni RUP/DEC: '+(e==='✓'?'verificato':e==='✗'?'nominativi non citati':'da verificare')+' (dettagli nella riga 6)':'';
  return{coi,tea,rupCoi,rup,R,mode,e,note:why.join('\n'),tes:notTes,tea5:notTea,sum};
