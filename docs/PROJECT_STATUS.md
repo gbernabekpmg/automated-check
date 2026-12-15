@@ -1,6 +1,6 @@
 # Stato del progetto automated-check
 
-Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: M6b3, commit `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
+Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: M7b, commit `f5ce14a` «Add structural DNSH checklist table reconstruction». M6b3: `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
 
 Questo documento riassume lo stato operativo. Il codice e la cronologia Git sono la fonte definitiva: prima di ogni modifica verificare branch, HEAD e `git status --short`.
 
@@ -42,6 +42,7 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 | Titolari effettivi: fonti con CIG discordante e precedenza delle fonti (M6b1) | sì (`dbdd69f`, `ce61426`) | sì | sì, in Edge: A/B con fixture sintetiche; CIG discordante anche su attestazioni reali |
 | DNSH: applicabilità, schede, compilazione preliminare | sì (M1–M5) | sì | da verificare |
 | DNSH: riconoscimento posizionale delle intestazioni delle schede | sì (M7a) | sì | da verificare |
+| DNSH: ricostruzione strutturale delle tabelle delle checklist (M7b, uso interno) | sì (`f5ce14a`) | sì | da verificare |
 | DNSH: note CUP/CIG per singolo file di checklist (M6b2) | sì (`1921e4a`) | sì | rinviato (vedi sezione E) |
 | DNSH: dettaglio delle firme per singolo file di checklist (M6b3) | sì (`8c9d5b4`) | sì | non verificato (vedi sezione E) |
 
@@ -56,6 +57,7 @@ Per «Manuale», i collaudi in Edge documentati sono quelli di M6a e M6b1 (sezio
 | M5 | `d987e02` Add preliminary DNSH checklist response validation | Controllo preliminare delle risposte per scheda e per documento. Esiti possibili: requisito minimo rilevato, possibile incoerenza, da verificare, non eseguibile. La voce «Compilazione preliminare» in «Altre verifiche» resta sempre «da verificare», mai ✓ o ✗. Dettagli nelle note. Nessuna riga, colonna o foglio Excel aggiunto. |
 | M7a | `d35c74b` Add positional DNSH checklist header recognition | Lettore posizionale dedicato alle checklist DNSH (`dnshPos`, `dnshPosHd`, `dnshPosLoad`, `dnshMerge`). Rilegge con pdf.js i byte già in memoria (`d.blob`, PDF diretto o estratto da P7M), solo per i documenti classificati come checklist DNSH. Ricostruisce righe visive e celle da coordinate normalizzate rispetto alla rotazione. Riconosce intestazioni su più righe, numero nella riga o cella successiva, prefissi «DNSH», «Regime N», «Checklist N – Nome». Esclude riferimenti nel corpo del testo e frasi. Integra M4 (`dnshCount`, `dnshSum`): conferma, aggiunge pagina e metodo, aggiunge schede non lette nel testo. Identificativi incompatibili o intestazioni testuali collocate nel corpo del testo: ambiguità, verifica manuale. `readPdf`, `d.text`, regola delle 4 schede e compilazione M5 invariati. |
 | M7a, correzione | «Fix DNSH checklist header recognition on real PDFs» | Problema reale: due checklist DNSH reali (Checklist 3 e 4) restavano «identificativo della scheda non determinabile». Causa comune: un paragrafo descrittivo con la stessa linea di base dell'intestazione, che inizia più a sinistra e la copre orizzontalmente. M4 scartava la riga di testo lineare risultante (oltre 200 caratteri); in `dnshPos` lo scarto negativo tra i frammenti li fondeva in un'unica cella che non iniziava con «Scheda». Correzione in `dnshPos`: un frammento sovrapposto al segmento corrente per più di un'altezza di carattere apre una nuova cella. Nessuna eccezione per numero, nome o file. |
+| M7b | `f5ce14a` Add structural DNSH checklist table reconstruction | Ricostruzione delle tabelle delle checklist DNSH da griglie PDF e frammenti testuali, solo come struttura interna `d.dpos.tab`. `dnshPos` (estesa) legge nella stessa lettura anche le linee grafiche della pagina (`getOperatorList`), senza rileggere il PDF. Nuove funzioni: `dnshGrid` (linee orizzontali e verticali da tratti e rettangoli sottili, con trasformazioni, save/restore e rotazione; nessun bordo inventato; cornici e riquadri di una sola cella esclusi), `dnshCells` (celle chiuse sui quattro lati, celle unite solo con bordi determinabili; testo assegnato per singolo frammento interamente contenuto in una cella; righe in ordine visivo), `dnshTab` (risultato per pagina e griglia). Stati delle celle: ricostruita, senza testo estratto (non prova che la cella sia vuota), ambigua (frammento oltre il bordo, blocchi sovrapposti, bordo parziale), non leggibile, non ricostruita (cella non chiusa, ad esempio riga aperta a inizio o fine pagina). Riga di intestazione e intestazioni ripetute riconosciute. Scheda attribuita solo dall'intestazione M7a con lo stesso numero sulla pagina, mai dal nome del file; altrimenti nulla. Nessuna modifica a esiti, note, riquadro HTML o Excel; `readPdf`, `dnshPosHd`, M4, M5 e regola delle 4 schede invariati. |
 
 ## D-bis. Patch CUP/CIG
 
@@ -72,6 +74,18 @@ Il merge `679ae6b` ha solo integrato il commit remoto `9a3d484`, che ha aggiunto
 **M5 e M7a non sono validate manualmente in Edge.** Dopo la correzione, le Checklist 3 e 4 reali sono state verificate con test automatici headless sui file autorizzati, tenuti fuori dal repository. Manca il collaudo in Edge.
 
 ## E. Test
+
+### M7b (`f5ce14a`)
+
+| Prova | Esito |
+|---|---|
+| 20 casi sintetici (griglia a 5 colonne, testo multilinea, celle unite verticali e orizzontali, cella senza testo, intestazione ripetuta, riga aperta a fine e a inizio pagina, frammento oltre il bordo, segmento M7a su due colonne, blocchi sovrapposti, tabella senza bordi, sole linee orizzontali, pagina orizzontale e ruotata, più schede, quattro schede, celle unite con testo lungo, grafica non pertinente, griglia parziale): righe, colonne, stati, unioni, assegnazione dei frammenti, assenza di duplicati, scheda | PASS |
+| Checklist 3 e 4 reali (sola lettura, fuori dal repository) | struttura riconosciuta: 5 colonne, celle multilinea e unite, «Non applicabile» solo nella colonna dell'esito, scheda attribuita; intestazioni M7a identiche alla versione precedente |
+| Regressioni prima/dopo rispetto a `7fe6c98`: M1–M3 24/24, M4 25/26 (caso 12 preesistente, identico alla base), M5 27/27, M6a 50/50, M6b1 32/32 e 20/20, M6b2, M6b3 e A/B titolari effettivi invariati, M7a 30/30, correzione M7a 24/24, titolari effettivi 21/21, RUP/DEC e classificazione invariati, OneDrive/drag & drop 12/12 | nessun nuovo fallimento; nessun errore JavaScript né richiesta di rete |
+| Excel (227 file) | nessuna differenza |
+| Prestazioni (lettura strutturale delle checklist) | incremento contenuto: alcune decine di ms per checklist reale; circa +26% su un PDF sintetico di 60 pagine |
+
+NON TESTATO per M7b: collaudo manuale in Edge.
 
 ### M6b3 (`8c9d5b4`)
 
@@ -172,6 +186,7 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 - **Risposte non associate alle celle:** le risposte Sì/No/Non applicabile non sono ancora associabili con certezza alle singole righe o celle. I conteggi sono per occorrenza.
 - **Parole nelle note:** possono essere contate anche le parole presenti nelle note o nei commenti, ad esempio «Non applicabile in quanto…», oppure un «No» o «Sì» a fine riga seguito da testo minuscolo.
 - **Motivazioni per riga:** il controllo delle motivazioni riga per riga non è implementato.
+- **M7b, limiti della ricostruzione:** tabelle senza griglia (senza bordi o con sole linee orizzontali) non ricostruite; righe a cavallo di pagina non unite (restano «non ricostruita»); celle ambigue non interpretate; nessun uso dei campi modulo; nessuna interpretazione delle risposte; scheda non attribuita sulle pagine di continuazione senza intestazione. La struttura non è ancora usata da M5 né riportata nell'Excel.
 - **Checklist in documenti illeggibili:** la gestione di checklist potenzialmente presenti in documenti illeggibili o non classificati è da perfezionare. Va resa incerta l'assenza, come previsto dalla regola della riga 11 in `CLAUDE.md`.
 
 ## G. Backlog
@@ -180,13 +195,13 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
   - M6b1: completata (`dbdd69f`, `ce61426`);
   - M6b2: completata (`1921e4a`), collaudo in Edge rinviato;
   - M6b3: completata (`8c9d5b4`), collaudo in Edge non verificato.
-- **M7b–M7d:** sul lettore posizionale di M7a: M7b individuazione di tabella, colonne e righe di controllo; M7c risposte per riga (caselle grafiche, campi modulo con posizione, testo nella cella); M7d motivazioni ed esiti per riga. Da decidere prima di M7d: criterio di motivazione sufficiente, righe pertinenti nel caso non applicabile, eventuale uso di ✓/✗.
+- **M7b–M7d:** sul lettore posizionale di M7a: M7b individuazione di tabella, colonne e righe di controllo (completata, `f5ce14a`); M7c risposte per riga (caselle grafiche, campi modulo con posizione, testo nella cella); M7d motivazioni ed esiti per riga. Da decidere prima di M7d: criterio di motivazione sufficiente, righe pertinenti nel caso non applicabile, eventuale uso di ✓/✗.
 - Distinzione delle attestazioni RUP/DEC: due dichiarazioni distinte, ciascuna firmata dal proprio dichiarante.
 - Eventuali miglioramenti della gestione manuale dei documenti non accessibili.
 
 ## H. Prossimo passaggio
 
-Diagnosi M7b (struttura delle tabelle DNSH). Restano da eseguire il collaudo in Edge di M6b2 (rinviato) e di M6b3. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
+Diagnosi M7c (associazione delle risposte alle domande delle checklist DNSH, sulla struttura M7b). Collaudo in Edge di M7b da eseguire. Restano da eseguire il collaudo in Edge di M6b2 (rinviato) e di M6b3. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
 
 ## Come aggiornare questo file
 
