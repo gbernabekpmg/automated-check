@@ -689,10 +689,10 @@ const DP_N='(?:n\\s*[.°º]?|nr\\.?|numero)?\\s*',
  DP_PROSE=/\b(?:della|nella|alla|dalla|delle|nelle|alle|dalle|dei|degli|di|del|nel|al|dal|la|il|le|e|ed|o|cui|vedi|cfr\.?|previst[oa]|indicat[oa]|riportat[oa]|sensi)\s*$/i,
  DP_TH=/^(?:n\.|nr\.?|elemento|esito|commento|motivazione|fase|tempo|verifiche|ex[\s-]?(?:ante|post))\b/i;
 async function dnshPos(d){
- const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await d.blob.arrayBuffer()),isEvalSupported:false}).promise,L=[];
- try{for(let i=1;i<=Math.min(pdf.numPages,60);i++){const pg=await pdf.getPage(i),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent(),it=[],ln=[];
+ const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await d.blob.arrayBuffer()),isEvalSupported:false}).promise,L=[],P=[];
+ try{for(let i=1;i<=Math.min(pdf.numPages,60);i++){const pg=await pdf.getPage(i),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent(),it=[],ln=[],no=[];
   for(const x of tc.items){if(!x.str||!x.str.trim())continue;const m=pdfjsLib.Util.transform(vp.transform,x.transform),h=Math.hypot(m[2],m[3])||10,dir=Math.sign(m[0]);
-   if(!dir||Math.abs(m[1])>0.2*Math.abs(m[0]))continue;/* testo non orizzontale nella pagina visualizzata */
+   if(!dir||Math.abs(m[1])>0.2*Math.abs(m[0])){no.push({x:m[4],y:m[5]});continue}/* testo non orizzontale nella pagina visualizzata (posizione conservata solo per M7b) */
    const w=Math.abs(x.width)||x.str.length*h*0.5;it.push({s:x.str,x:dir>0?m[4]:m[4]-w,w,y:m[5],h})}
   it.sort((a,b)=>a.y-b.y||a.x-b.x);
   for(const t of it){const l=ln.slice(-3).find(l=>Math.abs(l.y-t.y)<=0.45*Math.max(l.h,t.h));if(l){l.it.push(t);l.h=Math.max(l.h,t.h)}else ln.push({y:t.y,h:t.h,it:[t]})}
@@ -701,9 +701,12 @@ async function dnshPos(d){
     /* nuova cella: spazio ampio, oppure frammento sovrapposto al segmento corrente (blocco di testo distinto sulla stessa linea di base) */
     if(!c||gap>2*Math.max(c.h,t.h)||gap<-Math.max(c.h,t.h)){c={t:t.s,x:t.x,x2:t.x+t.w,h:t.h};sg.push(c)}
     else{c.t+=(gap>0.15*t.h&&!/\s$/.test(c.t)&&!/^\s/.test(t.s)?' ':'')+t.s;c.x2=Math.max(c.x2,t.x+t.w);c.h=Math.max(c.h,t.h)}}
-   sg.forEach(s=>s.t=s.t.replace(/\s+/g,' ').trim());L.push({pg:i,y:l.y,h:l.h,sg})}}}
+   sg.forEach(s=>s.t=s.t.replace(/\s+/g,' ').trim());L.push({pg:i,y:l.y,h:l.h,sg})}
+  /* M7b: linee grafiche della stessa pagina, nella stessa lettura */
+  let gr=null;try{gr=dnshGrid(await pg.getOperatorList(),vp)}catch(e){console.warn('dnshPos: linee della pagina non leggibili: '+d.name,e)}P.push({pg:i,rot:vp.rotation,fr:it,no,gr})}}
  finally{try{pdf.destroy()}catch(e){}}
- return dnshPosHd(L);
+ const r=dnshPosHd(L);try{r.tab=dnshTab(P,L,r)}catch(e){r.tab={err:String(e&&e.message||e)};console.warn('dnshPos: struttura delle tabelle non ricostruita: '+d.name,e)}
+ return r;
 }
 /* intestazioni da righe visive: «Scheda N – Nome» anche con prefisso (DNSH, Regime N, Checklist DNSH), numero nella cella o riga successiva,
    denominazione su più righe, «Checklist N – Nome». Esclusi riferimenti nel corpo del testo (riga precedente che prosegue la frase),
@@ -743,6 +746,83 @@ function dnshPosHd(L){
   x.pg.forEach(p=>y.pg.includes(p)||y.pg.push(p));if(x.name.length>y.name.length&&schNm(x.name).startsWith(schNm(y.name)))y.name=x.name}
  for(const a of amb){const y=A.find(y=>y.m===a.m);if(y)y.pg.includes(a.pg)||y.pg.push(a.pg);else A.push({...a,pg:[a.pg]})}
  return{k:K,amb:A,rej};
+}
+/* M7b · Struttura delle tabelle DNSH (nessun uso negli esiti, nelle note o nell'Excel): griglia ricavata dalle linee grafiche della pagina
+   (getOperatorList, nella stessa lettura di dnshPos) e testo assegnato per singolo frammento. Solo celle chiuse sui quattro lati;
+   nessun bordo inventato, nessuna cella dedotta dal solo allineamento del testo. Risultato in d.dpos.tab. */
+const DG_T=1.5,DG_HD=/^(?:n\.?|nr\.?|numero|elemento\s+di\s+controllo|esito\b|commento|note\b|motivazion|tempo\s+di\s+svolgimento)/i;
+/* linee orizzontali/verticali in coordinate della pagina visualizzata: trasformazioni, save/restore e rotazione (viewport) applicate.
+   Bordi: tratti di path disegnati con stroke e rettangoli pieni sottili; sfondi pieni, curve e diagonali ignorati */
+function dnshGrid(ol,vp){
+ const O=pdfjsLib.OPS,T=DG_T,mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]],
+  ap=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]],SK=new Set([O.stroke,O.closeStroke,O.fillStroke,O.eoFillStroke,O.closeFillStroke,O.closeEOFillStroke]),FL=new Set([O.fill,O.eoFill]);
+ let m=[1,0,0,1,0,0];const st=[],H0=[],V0=[];
+ for(let k=0;k<ol.fnArray.length;k++){const f=ol.fnArray[k],a=ol.argsArray[k];
+  if(f===O.save)st.push(m);else if(f===O.restore)m=st.pop()||[1,0,0,1,0,0];else if(f===O.transform)m=mul(m,a);
+  else if(f===O.constructPath&&typeof a[0]==='number'&&(SK.has(a[0])||FL.has(a[0]))&&a[1]&&a[1][0]){const d=a[1][0],M=mul(vp.transform,m),sg=[];let c=null,s0=null;
+   for(let q=0;q<d.length;){const o=d[q++];if(o===0){c=s0=ap(M,d[q],d[q+1]);q+=2}else if(o===1){const n=ap(M,d[q],d[q+1]);if(c)sg.push([c,n]);c=n;q+=2}
+    else if(o===2){c=ap(M,d[q+4],d[q+5]);q+=6}else if(o===3){c=ap(M,d[q+2],d[q+3]);q+=4}else if(o===4){if(c&&s0)sg.push([c,s0]);c=s0}else break}
+   if(SK.has(a[0])){for(const[p,n]of sg){if(Math.abs(p[1]-n[1])<=0.5&&Math.abs(p[0]-n[0])>=3)H0.push({y:(p[1]+n[1])/2,a:Math.min(p[0],n[0]),b:Math.max(p[0],n[0])});
+    else if(Math.abs(p[0]-n[0])<=0.5&&Math.abs(p[1]-n[1])>=3)V0.push({x:(p[0]+n[0])/2,a:Math.min(p[1],n[1]),b:Math.max(p[1],n[1])})}}
+   else if(sg.length>=3){const xs=sg.flatMap(s=>[s[0][0],s[1][0]]),ys=sg.flatMap(s=>[s[0][1],s[1][1]]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    if(y1-y0<=2.5&&x1-x0>=3)H0.push({y:(y0+y1)/2,a:x0,b:x1});else if(x1-x0<=2.5&&y1-y0>=3)V0.push({x:(x0+x1)/2,a:y0,b:y1})}}}
+ /* fusione dei tratti collineari contigui */
+ const mrg=(A,p)=>{const o=[];for(const l of A.sort((u,v)=>u[p]-v[p]||u.a-v.a)){const z=o.find(z=>Math.abs(z[p]-l[p])<=T&&l.a<=z.b+T&&l.b>=z.a-T);if(z){z.a=Math.min(z.a,l.a);z.b=Math.max(z.b,l.b)}else o.push({...l})}return o};
+ const H=mrg(H0,'y'),V=mrg(V0,'x'),N=H.length,par=[...Array(N+V.length).keys()],fd=i=>par[i]===i?i:(par[i]=fd(par[i]));
+ /* componenti di linee che si intersecano: ogni componente con almeno 2+2 linee è una griglia candidata; linee isolate (sottolineature, cornici) escluse */
+ for(let i=0;i<N;i++)for(let j=0;j<V.length;j++){const h=H[i],v=V[j];if(v.x>=h.a-T&&v.x<=h.b+T&&h.y>=v.a-T&&h.y<=v.b+T)par[fd(i)]=fd(N+j)}
+ const cl=(a)=>{const r=[];for(const v of a.sort((u,w)=>u-w))if(r.length&&v-r[r.length-1]<=T)continue;else r.push(v);return r},G=[];
+ for(const g of new Set(par.map((_,i)=>fd(i)))){const h=H.filter((_,i)=>fd(i)===g),v=V.filter((_,j)=>fd(N+j)===g);if(h.length<2||v.length<2)continue;
+  const hy=h.map(l=>l.y),vx=v.map(l=>l.x),y0=Math.min(...hy),y1=Math.max(...hy),x0=Math.min(...vx),x1=Math.max(...vx);
+  /* estremi delle linee oltre la griglia chiusa: righe o colonne aperte (es. riga a cavallo di pagina), mai chiuse d'ufficio */
+  const ys=cl([...hy,...v.flatMap(l=>[l.a,l.b]).filter(y=>y<y0-T||y>y1+T)]),xs=cl([...vx,...h.flatMap(l=>[l.a,l.b]).filter(x=>x<x0-T||x>x1+T)]);
+  /* una sola cella chiusa (cornice, riquadro di un titolo) non è una tabella */
+  if((xs.length-1)*(ys.length-1)<2)continue;
+  const cov=(L,p,c,a,b)=>{let s=0;for(const l of L)if(Math.abs(l[p]-c)<=T)s+=Math.max(0,Math.min(b,l.b)-Math.max(a,l.a));s/=Math.max(b-a,1e-6);return s>=0.9?1:s<=0.1?0:0.5};
+  G.push({colX:xs.map(x=>+x.toFixed(2)),rigaY:ys.map(y=>+y.toFixed(2)),hB:(r,c)=>cov(h,'y',ys[r],xs[c],xs[c+1]),vB:(r,c)=>cov(v,'x',xs[c],ys[r],ys[r+1])})}
+ return G;
+}
+/* celle (anche unite) e testo per singolo frammento: assegnato solo se interamente contenuto in una cella chiusa */
+function dnshCells(g,fr,no){
+ const T=DG_T,xs=g.colX,ys=g.rigaY,nR=ys.length-1,nC=xs.length-1,id=[...Array(nR*nC).keys()],fd=i=>id[i]===i?i:(id[i]=fd(id[i])),amb=new Set;
+ for(let r=0;r<nR;r++)for(let c=0;c<nC;c++){if(c<nC-1&&g.vB(r,c+1)===0)id[fd(r*nC+c)]=fd(r*nC+c+1);if(r<nR-1&&g.hB(r+1,c)===0)id[fd(r*nC+c)]=fd((r+1)*nC+c)}
+ const R=new Map;for(let i=0;i<nR*nC;i++){const k=fd(i),r=Math.floor(i/nC),c=i%nC,z=R.get(k)||{r0:r,r1:r,c0:c,c1:c,n:0};z.r0=Math.min(z.r0,r);z.r1=Math.max(z.r1,r);z.c0=Math.min(z.c0,c);z.c1=Math.max(z.c1,c);z.n++;R.set(k,z)}
+ const C=[];for(const z of R.values()){const rs=z.r1-z.r0+1,cs=z.c1-z.c0+1;let open=0,part=0;
+  for(let c=z.c0;c<=z.c1;c++)for(const b of[g.hB(z.r0,c),g.hB(z.r1+1,c)]){if(b===0)open++;else if(b<1)part++}
+  for(let r=z.r0;r<=z.r1;r++)for(const b of[g.vB(r,z.c0),g.vB(r,z.c1+1)]){if(b===0)open++;else if(b<1)part++}
+  for(let r=z.r0;r<=z.r1;r++)for(let c=z.c0;c<=z.c1;c++){if(c<z.c1&&g.vB(r,c+1)===0.5)part++;if(r<z.r1&&g.hB(r+1,c)===0.5)part++}
+  C.push({r:z.r0,c:z.c0,rs,cs,box:[xs[z.c0],ys[z.r0],xs[z.c1+1],ys[z.r1+1]],f:[],
+   st:z.n!==rs*cs?['ambigua','cella unita di forma non rettangolare']:open?['non ricostruita','cella non chiusa su tutti i lati'+(z.r0===0||z.r1===nR-1?': possibile riga aperta a inizio o fine pagina':'')]:part?['ambigua','bordo parzialmente presente']:null})}
+ let fuori=0;
+ for(const t of fr){const tw=t.s.replace(/\s+$/,''),w=t.w*(tw.length/Math.max(t.s.length,1)),lw=t.s.length-t.s.replace(/^\s+/,'').length,x0=t.x+t.w*(lw/Math.max(t.s.length,1)),x1=t.x+w,y0=t.y-0.7*t.h,y1=t.y;
+  if(!tw.trim())continue;const inC=C.filter(c=>x0>=c.box[0]-T&&x1<=c.box[2]+T&&y0>=c.box[1]-T&&y1<=c.box[3]+T);
+  if(inC.length===1){inC[0].f.push({...t,x0,x1});continue}
+  const hit=C.filter(c=>x1>c.box[0]+T&&x0<c.box[2]-T&&y1>c.box[1]+T&&y0<c.box[3]-T);
+  if(hit.length){hit.forEach(c=>amb.add(c));fuori++}else if(x1>xs[0]&&x0<xs[nC]&&y1>ys[0]&&y0<ys[nR])fuori++}
+ for(const c of C){const ln=[];for(const t of c.f.sort((a,b)=>a.y-b.y||a.x0-b.x0)){const l=ln.find(l=>Math.abs(l.y-t.y)<=0.45*Math.max(l.h,t.h));if(l){l.it.push(t);l.h=Math.max(l.h,t.h)}else ln.push({y:t.y,h:t.h,it:[t]})}
+  let ov=false;c.righe=ln.sort((a,b)=>a.y-b.y).map(l=>{l.it.sort((a,b)=>a.x0-b.x0);let s='',p=null;for(const t of l.it){if(p&&t.x0<p.x1-0.5*Math.max(p.h,t.h))ov=true;s+=(p&&t.x0-p.x1>0.15*t.h&&!/\s$/.test(s)&&!/^\s/.test(t.s)?' ':'')+t.s;p=t}return s.replace(/\s+/g,' ').trim()});
+  c.testo=c.righe.join(' ').replace(/\s+/g,' ').trim();const nl=no.some(p=>p.x>c.box[0]&&p.x<c.box[2]&&p.y>c.box[1]&&p.y<c.box[3]);
+  [c.stato,c.motivo]=c.st||(amb.has(c)?['ambigua','frammento di testo che attraversa un bordo della cella']:ov?['ambigua','blocchi testuali sovrapposti nella stessa cella']:nl?['non leggibile','testo non orizzontale nella cella']:!c.f.length?['senza testo estratto','nessun testo estratto: non dimostra che la cella sia vuota']:['ricostruita','']);
+  c.fr=c.f.length;delete c.f;delete c.st}
+ C.sort((a,b)=>a.r-b.r||a.c-b.c);
+ /* riga di intestazione: prima riga con almeno due celle ricostruite riconducibili alle intestazioni di colonna */
+ const r0=[...new Set(C.map(c=>c.r))].find(r=>C.filter(c=>c.r===r&&c.stato==='ricostruita').length>=2),hd=r0!=null&&C.filter(c=>c.r===r0&&DG_HD.test(c.testo)).length>=2?r0:null;
+ for(const c of C)c.riga=c.r===hd?'intestazione':'dati';
+ return{celle:C,intestazione:hd,fuoriCella:fuori};
+}
+/* risultati per pagina e griglia; scheda solo da M7a (intestazione unica sulla pagina, sopra la tabella o nella sua prima riga), mai dal nome del file */
+function dnshTab(P,L,hd){const out=[],seen=new Set;
+ for(const p of P){const hk=hd.k.filter(k=>k.pg.includes(p.pg)),nu=hk.length===1&&hk[0].num?new RegExp('^\\W*'+DP_N+'0?'+hk[0].num+'(?!\\d)','i'):null,
+  /* righe d'intestazione della scheda riconosciuta da M7a (stesso numero): una frase che inizia per «scheda» non conta */
+  hl=nu?L.filter(l=>l.pg===p.pg&&l.sg.some(s=>{const a=DP_HD.exec(s.t),b=DP_CK.exec(s.t);return a&&nu.test(a[1])||b&&+b[1]===hk[0].num})):[];
+  if(!p.gr){out.push({pg:p.pg,rot:p.rot,scheda:null,griglia:null,stato:'non leggibile',motivo:'linee grafiche della pagina non leggibili',celle:[]});continue}
+  if(!p.gr.length){out.push({pg:p.pg,rot:p.rot,scheda:null,griglia:null,stato:'non ricostruita',motivo:'nessuna griglia di linee orizzontali e verticali: celle non determinabili',celle:[]});continue}
+  for(const g of p.gr){const r=dnshCells(g,p.fr,p.no),sk=hk.length===1&&hk[0].num&&hl.length===1&&hl[0].y<=g.rigaY[Math.min(1,g.rigaY.length-1)]+DG_T?hk[0].num:null;
+   let rip=false;if(r.intestazione!=null){const sig=r.celle.filter(c=>c.riga==='intestazione').map(c=>c.testo.toLowerCase()).join('|');rip=seen.has(sig);seen.add(sig)}
+   const ok=r.celle.filter(c=>c.stato==='ricostruita'||c.stato==='senza testo estratto').length;
+   out.push({pg:p.pg,rot:p.rot,scheda:sk,schedaMotivo:sk?'intestazione M7a sulla pagina':hk.length>1||hl.length>1?'più intestazioni sulla pagina: scheda non attribuita':hk.length?'posizione dell\'intestazione rispetto alla tabella non determinabile':'nessuna intestazione di scheda sulla pagina',
+    griglia:{colX:g.colX,rigaY:g.rigaY},stato:!ok?'non ricostruita':ok===r.celle.length?'ricostruita':'parziale',intestazione:r.intestazione,intestazioneRipetuta:rip,fuoriCella:r.fuoriCella,celle:r.celle})}}
+ return{pagine:out};
 }
 /* avvio della lettura strutturale per le checklist DNSH non ancora lette; al termine il riquadro verifiche viene ricalcolato */
 function dnshPosLoad(){
