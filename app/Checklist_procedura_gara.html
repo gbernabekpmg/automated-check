@@ -707,6 +707,7 @@ async function dnshPos(d){
  finally{try{pdf.destroy()}catch(e){}}
  const r=dnshPosHd(L);try{r.tab=dnshTab(P,L,r)}catch(e){r.tab={err:String(e&&e.message||e)};console.warn('dnshPos: struttura delle tabelle non ricostruita: '+d.name,e)}
  try{r.risp=dnshRisp(r.tab,d.name)}catch(e){r.risp={err:String(e&&e.message||e),righe:[],tabelle:[]};console.warn('dnshPos: risposte non associate: '+d.name,e)}
+ try{r.comm=dnshCommRisp(r.tab,r.risp,d.name)}catch(e){r.comm={err:String(e&&e.message||e),righe:[],tabelle:[]};console.warn('dnshPos: commenti non associati: '+d.name,e)}
  return r;
 }
 /* intestazioni da righe visive: «Scheda N – Nome» anche con prefisso (DNSH, Regime N, Checklist DNSH), numero nella cella o riga successiva,
@@ -884,6 +885,44 @@ function dnshRisp(tab,file){
    if(Q.stato==='ambigua'){no('ambigua','cella della domanda ambigua: '+Q.motivo);continue}
    if(Q.stato!=='ricostruita'){no('non_associata','cella della domanda '+Q.stato);continue}
    const x=dnshAnsCell(a);righe.push({...base,...x})}});
+ return{righe,tabelle};
+}
+/* M7d · Commento per riga sulle strutture M7b/M7c (solo risultato interno d.dpos.comm: nessun uso negli esiti, nelle note, nell'HTML o nell'Excel).
+   Colonna dall'intestazione univoca della stessa tabella; testo solo dalla cella della stessa riga della domanda, mai spostato da altre righe
+   o dalla cella della risposta. Nessun giudizio sulla necessità o sulla sufficienza della motivazione; risposta e stato di M7c copiati senza modifiche. */
+const DC_H=/^(?:commento|commenti|note|nota|motivazione|motivazioni)\b/i,
+ /* segnaposto inequivocabili: cella di soli puntini/trattini/linee; formula esplicita di richiesta della motivazione (anche tra parentesi) */
+ DC_PH=[[/^[\s._\-–—…]+$/,'cella composta solo da puntini, trattini o linee'],
+  [/^[\[<(]?\s*(?:inserire|indicare|specificare|riportare)\s+(?:qui\s+)?(?:(?:la|le|il|i|l'|eventual[ie])\s*)?(?:motivazion[ei]|comment[oi]|note)(?:\s*[.…:]*|\s+(?:in\s+caso|nel\s+caso|qualora|se|per|relativ[aeio]|della|delle|del|dell'|alla|alle)\b[^\]>)]*)[\]>)]?$/i,'formula esplicita di richiesta della motivazione']];
+function dnshCommCol(p){
+ if(!p||!p.celle||p.intestazione==null)return{err:'intestazione della tabella non disponibile'};
+ const h=p.celle.filter(c=>c.riga==='intestazione'&&DC_H.test(c.testo.trim()));
+ if(h.length!==1)return{err:h.length?'più colonne candidate per il commento ('+h.map(c=>c.testo.trim()).join(', ')+'): nessuna scelta':'colonna del commento non riconosciuta dall\'intestazione'};
+ if(h[0].cs>1||h[0].stato!=='ricostruita')return{err:'intestazione del commento unita su più colonne o non ricostruita'};
+ return{c:h[0].c};
+}
+function dnshCommRisp(tab,risp,file){
+ if(!tab||tab.err||!risp||risp.err)return{err:'strutture M7b/M7c non disponibili',righe:[],tabelle:[]};
+ const righe=[],tabelle=[],col=new Map;
+ for(const t of risp.tabelle){if(!t.ruoli)continue;const k=dnshCommCol(tab.pagine[t.tabella]);col.set(t.tabella,k);tabelle.push({pagina:t.pagina,tabella:t.tabella,scheda:t.scheda,commento:k.err?null:k.c,motivo:k.err||''})}
+ for(const x of risp.righe){if(x.stato==='riga_descrittiva')continue;
+  const p=tab.pagine[x.tabella],k=col.get(x.tabella),o={file,pagina:x.pagina,tabella:x.tabella,scheda:x.scheda,riga:x.riga,numero:x.numero,cellaCommento:null,testo:null,risposta:x.risposta,statoRisposta:x.stato,stato:'',motivo:''},
+   put=(s,m)=>righe.push({...o,stato:s,motivo:m});
+  if(!p||!k||k.err){put('struttura_non_disponibile',k&&k.err||'tabella non disponibile');continue}
+  if(x.stato==='non_ricostruita'){put('struttura_non_disponibile','riga non chiusa (possibile riga a cavallo di pagina)');continue}
+  const C=p.celle,Q=C.find(c=>c.r===x.cellaDomanda.r&&c.c===x.cellaDomanda.c),K=[];
+  if(!Q){put('struttura_non_disponibile','cella della domanda non disponibile');continue}
+  for(let r=Q.r;r<Q.r+Q.rs;r++){const c=C.find(c=>c.r<=r&&r<c.r+c.rs&&c.c<=k.c&&k.c<c.c+c.cs);if(c&&!K.includes(c))K.push(c)}
+  if(K.length!==1){put('associazione_ambigua',K.length?'più celle del commento per la stessa domanda':'cella del commento non individuata');continue}
+  const c=K[0];o.cellaCommento={r:c.r,c:c.c};o.testo=c.testo;
+  if(c.r<Q.r||c.r+c.rs>Q.r+Q.rs){put('associazione_ambigua','cella del commento unita su più domande: testo non attribuito');continue}
+  if(c.cs>1||c===Q){put('associazione_ambigua','cella del commento unita ad altre colonne: testo non attribuito');continue}
+  if(c.stato==='senza testo estratto'){put('nessun_testo_estratto','nessun testo estratto: non equivale a motivazione assente');continue}
+  if(c.stato==='non leggibile'){put('testo_non_leggibile','cella del commento: '+c.motivo);continue}
+  if(c.stato==='ambigua'){put('associazione_ambigua','cella del commento ambigua: '+c.motivo);continue}
+  if(c.stato!=='ricostruita'){put('struttura_non_disponibile','cella del commento '+c.stato+(c.motivo?': '+c.motivo:''));continue}
+  const t=c.testo.replace(/\s+/g,' ').trim(),ph=DC_PH.find(([rx])=>rx.test(t));
+  put(ph?'istruzione_riconoscibile':'testo_associato',ph?ph[1]:'testo nella cella del commento della stessa riga; origine non determinabile dal PDF, sufficienza non valutata')}
  return{righe,tabelle};
 }
 /* avvio della lettura strutturale per le checklist DNSH non ancora lette; al termine il riquadro verifiche viene ricalcolato */
