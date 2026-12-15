@@ -1318,11 +1318,11 @@ const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&
 const colL=n=>{let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
 const STY=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="12"><font><sz val="9"/><name val="Arial"/></font><font><b/><sz val="13"/><color rgb="FF00338D"/><name val="Arial"/></font><font><b/><sz val="9"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF0B6B3A"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFB42318"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF5B6478"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF7A5B00"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FF00338D"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF002060"/><name val="Arial"/></font></fonts>
+<fonts count="15"><font><sz val="9"/><name val="Arial"/></font><font><b/><sz val="13"/><color rgb="FF00338D"/><name val="Arial"/></font><font><b/><sz val="9"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF0B6B3A"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFB42318"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF5B6478"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF7A5B00"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FF00338D"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF002060"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF00338D"/><name val="Marlett"/><charset val="2"/></font><font><b/><sz val="10"/><color rgb="FF0B6B3A"/><name val="Marlett"/><charset val="2"/></font><font><b/><sz val="10"/><color rgb="FFB42318"/><name val="Marlett"/><charset val="2"/></font></fonts>
 <fills count="13"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF00338D"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8ECF7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD7F0E3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFAD9D3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F8"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4C2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF6DF7E"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFF9999"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEAF7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill></fills>
 <borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB7BED6"/></left><right style="thin"><color rgb="FFB7BED6"/></right><top style="thin"><color rgb="FFB7BED6"/></top><bottom style="thin"><color rgb="FFB7BED6"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border><border><left style="medium"><color rgb="FF000000"/></left><right style="medium"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="60">
+<cellXfs count="69">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
@@ -1383,6 +1383,15 @@ const STY=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="0" fillId="11" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="0" fillId="8" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="12" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="12" fillId="11" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="12" fillId="8" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="13" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="13" fillId="11" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="13" fillId="8" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="14" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="14" fillId="11" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="14" fillId="8" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 <dxfs count="4"><dxf><font><b/><color rgb="FF0B6B3A"/></font></dxf><dxf><font><b/><color rgb="FFB42318"/></font></dxf><dxf><font><b/><color rgb="FF5B6478"/></font></dxf><dxf><font><b/><color rgb="FF7A5B00"/></font><fill><patternFill><bgColor rgb="FFFFF4C2"/></patternFill></fill></dxf></dxfs>
@@ -1412,7 +1421,9 @@ function cellsXml(C,H,M,widths,extra){
 const XL_LAB={pres:'Verifica formale (Doc presente/assente)',cup:'- Correttezza CUP',cig:'- Correttezza CIG',firma:'- Correttezza firma',barr:'- Barrare le opzioni non pertinenti',barr1:'- Barrare le opzioni (punto 1)',te:'- Verificare presenza dei titolari effettivi'};
 const XL_POS={cup:1,cig:2,barr1:3,te:4,firma:5,barr:6,nsch:7,comp:8,namot:9,pres:10};
 const XL_FILL={tes:32,vis:32,obb:30,rac:30,dop:30,coi:31,con:31,dna:31,pri:31,c52:31};
-const XL_EST={'✓':48,'✗':51,'NA':54,'–':57};/* +0 riga normale, +1 verifica formale, +2 sezione oro: lo sfondo resta quello della riga */
+const XL_EST={'':60,'✓':63,'✗':66,'NA':54,'–':57};/* +0 riga normale, +1 verifica formale, +2 sezione oro: lo sfondo resta quello della riga */
+/* resa come nel modello: vuota, ✓ e ✗ in Marlett (b = segno di spunta, r = X); NA e – in Arial. Solo export: gli esiti interni non cambiano */
+const XL_MAR={'':'','✓':'b','✗':'r'};
 function sheetXml(cup,rs){
  const r=rs[0],C={},H={},M=[],put=(a,b,v,s)=>{(C[a]=C[a]||{})[b]={v,s}},span=(a,b,c,d)=>M.push([a,b,c,d]),LAST=8,W=[29.4,22.1,35.2,39.2,32.4,19,25,60];
  const lines=(t,w)=>String(t||'').split('\n').reduce((s,l)=>s+est(l.length,w),0);
@@ -1421,12 +1432,12 @@ function sheetXml(cup,rs){
  put(1,6,'CUP: '+cup,27);put(2,6,'CIG: '+(r.cig||(r.pda?'senza CIG (PDA '+r.pda+')':'non indicato')),27);
  put(1,7,'Integrazioni/Modifiche necessarie',28);put(2,7,'',28);span(1,7,2,7);
  put(1,8,'Note (pre-controllo automatico: segnalazioni tecniche, non richieste di integrazione)',26);put(2,8,'',26);span(1,8,2,8);H[1]=30;H[2]=18;
- let row=3;const first=row;
+ let row=3;const first=row,fM=[],fA=[];
  for(const d of CL.docs){
   const off=k=>k!=='pres'&&['✗','NA'].includes(r.vals[d.id+'.pres']||''),ks=[...d.ck].sort((a,b)=>(XL_POS[a]||8.5)-(XL_POS[b]||8.5)),s0=row,gold=XL_FILL[d.id]===32;
   for(const k of ks){const id=d.id+'.'+k,pr=k==='pres',v=off(k)?'–':(r.vals[id]||''),nt=r.notes[id]||'';
    put(row,5,XL_LAB[k]||'- '+CL.checks[k],gold?32:pr?34:33);
-   put(row,6,v,XL_EST[v]?XL_EST[v]+(gold?2:pr?1:0):(gold?40:pr?39:38));
+   const mar=v in XL_MAR;(mar?fM:fA).push(row);put(row,6,mar?XL_MAR[v]:v,v in XL_EST?XL_EST[v]+(gold?2:pr?1:0):(gold?40:pr?39:38));
    put(row,7,'',gold?44:pr?43:42);
    put(row,8,nt,gold?47:pr?46:45);
    H[row]=Math.max(15,12*Math.max(lines(XL_LAB[k]||CL.checks[k],30),lines(nt,64))+4);row++}
@@ -1450,7 +1461,10 @@ function sheetXml(cup,rs){
  if(r.ver){const v=String(r.ver).replace(/ · (?=[✓!] )/g,'\n');put(row,1,'Verifiche automatiche',21);put(row,2,v,22);for(let c=3;c<=LAST;c++)put(row,c,'',22);span(row,2,row,LAST);
   H[row]=Math.min(400,12*lines(v,190)+4);row++}
  const ref=`F${first}:F${end}`;
- const tail=`<conditionalFormatting sqref="${ref}">`+['✓','✗','NA'].map((v,p)=>`<cfRule type="cellIs" dxfId="${p}" priority="${p+1}" operator="equal"><formula>"${xe(v)}"</formula></cfRule>`).join('')+'</conditionalFormatting>'+`<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${ref}"><formula1>"${xe(ESI.join(','))}"</formula1></dataValidation></dataValidations><printOptions horizontalCentered="1"/>`;
+ /* menu: celle Marlett solo b/r; celle Arial (NA, –) il menu di sempre. Le regole colorano solo il testo */
+ const sq=rs=>rs.reduce((a,q)=>{const l=a[a.length-1];if(l&&l[1]===q-1)l[1]=q;else a.push([q,q]);return a},[]).map(([a,b])=>a===b?`F${a}`:`F${a}:F${b}`).join(' ');
+ const dv=(rs,l)=>rs.length?`<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${sq(rs)}"><formula1>"${xe(l.join(','))}"</formula1></dataValidation>`:'';
+ const tail=`<conditionalFormatting sqref="${ref}">`+[['b',0],['r',1],['✓',0],['✗',1],['NA',2]].map(([v,d],p)=>`<cfRule type="cellIs" dxfId="${d}" priority="${p+1}" operator="equal"><formula>"${xe(v)}"</formula></cfRule>`).join('')+'</conditionalFormatting>'+`<dataValidations count="${(fM.length?1:0)+(fA.length?1:0)}">${dv(fM,['b','r'])}${dv(fA,ESI)}</dataValidations><printOptions horizontalCentered="1"/>`;
  return cellsXml(C,H,M,W,{paneXY:[4,2],tail,fitH:0});
 }
 function refXml(){
