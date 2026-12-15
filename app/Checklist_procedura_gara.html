@@ -1318,11 +1318,11 @@ const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&
 const colL=n=>{let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
 const STY=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="10"><font><sz val="9"/><name val="Arial"/></font><font><b/><sz val="13"/><color rgb="FF00338D"/><name val="Arial"/></font><font><b/><sz val="9"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF0B6B3A"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFB42318"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF5B6478"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF7A5B00"/><name val="Arial"/></font></fonts>
-<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF00338D"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8ECF7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD7F0E3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFAD9D3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F8"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4C2"/></patternFill></fill></fills>
-<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB7BED6"/></left><right style="thin"><color rgb="FFB7BED6"/></right><top style="thin"><color rgb="FFB7BED6"/></top><bottom style="thin"><color rgb="FFB7BED6"/></bottom><diagonal/></border></borders>
+<fonts count="12"><font><sz val="9"/><name val="Arial"/></font><font><b/><sz val="13"/><color rgb="FF00338D"/><name val="Arial"/></font><font><b/><sz val="9"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF0B6B3A"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFB42318"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF5B6478"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF7A5B00"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FF00338D"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF002060"/><name val="Arial"/></font></fonts>
+<fills count="13"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF00338D"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8ECF7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD7F0E3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFAD9D3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F8"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4C2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF6DF7E"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFF9999"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEAF7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill></fills>
+<borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB7BED6"/></left><right style="thin"><color rgb="FFB7BED6"/></right><top style="thin"><color rgb="FFB7BED6"/></top><bottom style="thin"><color rgb="FFB7BED6"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border><border><left style="medium"><color rgb="FF000000"/></left><right style="medium"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="26">
+<cellXfs count="48">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
@@ -1349,6 +1349,28 @@ const STY=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="3" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="3" fillId="2" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="11" fillId="12" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="10" fillId="0" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="10" fillId="9" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="10" fillId="10" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="10" fillId="8" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="10" fillId="0" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="10" fillId="11" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="6" fillId="4" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="7" fillId="5" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="8" fillId="6" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="11" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="8" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="6" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="11" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="8" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="11" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="8" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 <dxfs count="4"><dxf><font><b/><color rgb="FF0B6B3A"/></font><fill><patternFill><bgColor rgb="FFD7F0E3"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FFB42318"/></font><fill><patternFill><bgColor rgb="FFFAD9D3"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FF5B6478"/></font><fill><patternFill><bgColor rgb="FFF3F4F8"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FF7A5B00"/></font><fill><patternFill><bgColor rgb="FFFFF4C2"/></patternFill></fill></dxf></dxfs>
@@ -1359,7 +1381,7 @@ const MAIN=['pres','cup','cig','firma'],MAINL={pres:'Presenza',cup:'CUP',cig:'CI
 const est=(len,w)=>Math.max(1,Math.ceil(len/w));
 function cellsXml(C,H,M,widths,extra){
  let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
- x+=`<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"${extra.pane?'><pane ySplit="'+extra.pane+'" topLeftCell="A'+(extra.pane+1)+'" activePane="bottomLeft" state="frozen"/></sheetView>':'/>'}</sheetViews><sheetFormatPr defaultRowHeight="15"/>`;
+ x+=`<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"${extra.paneXY?'><pane xSplit="'+extra.paneXY[0]+'" ySplit="'+extra.paneXY[1]+'" topLeftCell="'+colL(extra.paneXY[0]+1)+(extra.paneXY[1]+1)+'" activePane="bottomRight" state="frozen"/></sheetView>':extra.pane?'><pane ySplit="'+extra.pane+'" topLeftCell="A'+(extra.pane+1)+'" activePane="bottomLeft" state="frozen"/></sheetView>':'/>'}</sheetViews><sheetFormatPr defaultRowHeight="15"/>`;
  x+='<cols>'+widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols><sheetData>';
  for(const rr of Object.keys(C).map(Number).sort((a,b)=>a-b)){
   x+=`<row r="${rr}"${H[rr]?` ht="${H[rr]}" customHeight="1"`:''}>`;
@@ -1372,43 +1394,54 @@ function cellsXml(C,H,M,widths,extra){
  x+=`<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="${extra.fitH??1}"/></worksheet>`;
  return x;
 }
+/* layout dell'Excel allineato al modello manuale (Checklist_pulita): una sezione per documento, una riga per controllo, esito in F,
+   colonna G libera per le integrazioni (mai compilata dall'app), note del pre-controllo in H. Solo rappresentazione: esiti e note
+   arrivano da propose() invariati. */
+const XL_LAB={pres:'Verifica formale (Doc presente/assente)',cup:'- Correttezza CUP',cig:'- Correttezza CIG',firma:'- Correttezza firma',barr:'- Barrare le opzioni non pertinenti',barr1:'- Barrare le opzioni (punto 1)',te:'- Verificare presenza dei titolari effettivi'};
+const XL_POS={cup:1,cig:2,barr1:3,te:4,firma:5,barr:6,nsch:7,comp:8,namot:9,pres:10};
+const XL_FILL={tes:32,vis:32,obb:30,rac:30,dop:30,coi:31,con:31,dna:31,pri:31,c52:31};
+const XL_EST={'✓':35,'✗':36,'NA':37};
 function sheetXml(cup,rs){
- const r=rs[0],C={},H={},M=[],put=(a,b,v,s)=>{(C[a]=C[a]||{})[b]={v,s}},span=(a,b,c,d)=>M.push([a,b,c,d]);
- const LAST=9;
- put(1,1,'Check-list «Procedura di Aggiudicazione» – PNRR Missione 6 Salute',1);span(1,1,1,LAST);H[1]=24;
- const pair=(row,l1,v1,l2,v2)=>{put(row,1,l1,21);span(row,1,row,2);put(row,2,'',21);put(row,3,v1,22);for(let c=4;c<=6;c++)put(row,c,'',22);span(row,3,row,6);put(row,7,l2,21);put(row,8,'',21);span(row,7,row,8);put(row,9,v2,22);
-  H[row]=Math.max(17,12*Math.max(est(String(v1).length,48),est(String(v2).length,76))+5)};
- pair(2,'Azienda',r.asst||'','Data del controllo',r.data||'');
- pair(3,'CUP',cup,'CIG',r.cig||(r.pda?'senza CIG (PDA '+r.pda+')':''));
- pair(4,'Oggetto gara',r.ogg||'','RUP (da elenco)',r.rup||'');
- pair(5,'Progetto',r.tit||'','Linea di investimento',r.linea||'');
- const app=CL.docs.filter(d=>r.vals[d.id+'.pres']!=='NA'),pres=app.filter(d=>r.vals[d.id+'.pres']==='✓').length;
- const ITM=CL.docs.flatMap(d=>d.ck.map(k=>({d,k,id:d.id+'.'+k})));
- const nNo=ITM.filter(i=>r.vals[i.id]==='✗').length,nE=ITM.filter(i=>!r.vals[i.id]&&r.vals[i.d.id+'.pres']==='✓').length;
- put(6,1,Object.keys(r.vals).length?`Documenti presenti: ${pres} su ${app.length}   ·   Verifiche non superate (✗): ${nNo}   ·   Verifiche da completare a mano: ${nE}`:'Documenti presenti: ___ su ___   ·   Verifiche non superate (✗): ___   ·   Verifiche da completare a mano: ___',23);for(let c=2;c<=LAST;c++)put(6,c,'',23);span(6,1,6,LAST);H[6]=20;
- let row=7;
- if(r.ver){const v=String(r.ver).replace(/ · (?=[✓!] )/g,'\n');put(row,1,'Verifiche automatiche',21);put(row,2,'',21);span(row,1,row,2);put(row,3,v,22);for(let c=4;c<=LAST;c++)put(row,c,'',22);span(row,3,row,LAST);
-  H[row]=Math.min(180,12*v.split('\n').reduce((s,l)=>s+est(l.length,150),0)+4);row++}
- row++;const R0=row;
- ['N.','Documento','Firmatari previsti','Presente','CUP','CIG','Firma','Altre verifiche','Note / integrazioni richieste'].forEach((h,j)=>put(R0,j+1,h,4));H[R0]=28;
- row=R0+1;const first=row;
- CL.docs.forEach((d,n)=>{
-  put(row,1,n+1,25);put(row,2,d.n,24);put(row,3,d.fir||'—',22);
-  const off=k=>k!=='pres'&&['✗','NA'].includes(r.vals[d.id+'.pres']||'');
-  MAIN.forEach((k,j)=>{const has=d.ck.includes(k)&&!off(k),v=has?(r.vals[d.id+'.'+k]||''):'–';put(row,4+j,v,has?(ESTY[v]||9):20)});
-  const ex=d.ck.filter(k=>!MAIN.includes(k)&&!off(k)),exV=ex.map(k=>r.vals[d.id+'.'+k]||'');
-  const exT=ex.map((k,i)=>(SHORT[k]||CL.checks[k])+': '+(exV[i]||'da verificare')).join('\n');
-  put(row,8,exT||'–',!ex.length?20:exV.includes('✗')?17:exV.length&&exV.every(v=>v==='✓')?18:exV.every(v=>v==='NA')?19:22);
-  const notes=d.ck.map(k=>{const t=r.notes[d.id+'.'+k];return t?(1?(MAINL[k]||SHORT[k]||CL.checks[k])+': ':'')+t:''}).filter(Boolean);
-  const nt=notes.length===1?notes[0].replace(/^(Presenza|CUP|CIG|Firma): /,''):notes.join('\n');put(row,9,nt,22);
-  H[row]=Math.max(30,12*Math.max(est(d.n.length,40),est((d.fir||'').length,26),ex.length,nt.split('\n').reduce((s,l)=>s+est(l.length,78),0))+6);
-  row++;
- });
+ const r=rs[0],C={},H={},M=[],put=(a,b,v,s)=>{(C[a]=C[a]||{})[b]={v,s}},span=(a,b,c,d)=>M.push([a,b,c,d]),LAST=8,W=[29.4,22.1,35.2,39.2,32.4,19,25,60];
+ const lines=(t,w)=>String(t||'').split('\n').reduce((s,l)=>s+est(l.length,w),0);
+ /* intestazione: righe 1-2 come nel modello; CUP e CIG nell'intestazione della colonna F */
+ ['Attestazioni','Format Ministeriale (Presente/Assente)','Firma','Fonte','Verifica sostanziale'].forEach((h,j)=>{put(1,j+1,h,26);put(2,j+1,'',26);span(1,j+1,2,j+1)});
+ put(1,6,'CUP: '+cup,27);put(2,6,'CIG: '+(r.cig||(r.pda?'senza CIG (PDA '+r.pda+')':'non indicato')),27);
+ put(1,7,'Integrazioni/Modifiche necessarie',28);put(2,7,'',28);span(1,7,2,7);
+ put(1,8,'Note (pre-controllo automatico: segnalazioni tecniche, non richieste di integrazione)',26);put(2,8,'',26);span(1,8,2,8);H[1]=30;H[2]=18;
+ let row=3;const first=row;
+ for(const d of CL.docs){
+  const off=k=>k!=='pres'&&['✗','NA'].includes(r.vals[d.id+'.pres']||''),ks=[...d.ck].sort((a,b)=>(XL_POS[a]||8.5)-(XL_POS[b]||8.5)),s0=row,gold=XL_FILL[d.id]===32;
+  for(const k of ks){const id=d.id+'.'+k,pr=k==='pres',v=off(k)?'–':(r.vals[id]||''),nt=r.notes[id]||'';
+   put(row,5,XL_LAB[k]||'- '+CL.checks[k],gold?32:pr?34:33);
+   put(row,6,v,v==='–'?41:XL_EST[v]||(gold?40:pr?39:38));
+   put(row,7,'',gold?44:pr?43:42);
+   put(row,8,nt,gold?47:pr?46:45);
+   H[row]=Math.max(15,12*Math.max(lines(XL_LAB[k]||CL.checks[k],30),lines(nt,64))+4);row++}
+  const e=row-1,dc=XL_FILL[d.id]||29,fon=(d.fon||'').split('\n').filter(Boolean).map(l=>'- '+l).join('\n');
+  [d.n,d.fmt||'',d.fir||'',fon].forEach((v,j)=>{put(s0,j+1,v,dc);for(let q=s0+1;q<=e;q++)put(q,j+1,'',dc);if(e>s0)span(s0,j+1,e,j+1)});
+  /* le celle unite A-D devono restare leggibili: l'altezza mancante si distribuisce sulle righe della sezione */
+  const need=12*Math.max(lines(d.n,27),lines(d.fmt,20),lines(d.fir,33),lines(fon,37))+6;let have=0;for(let q=s0;q<=e;q++)have+=H[q];
+  if(have<need)for(let q=s0;q<=e;q++)H[q]+=Math.ceil((need-have)/(e-s0+1));
+ }
  const end=row-1;row++;
- put(row,1,'Legenda: ✓ verifica superata · ✗ non superata (motivo nella colonna Note) · NA non applicabile · cella vuota: da verificare a mano · – verifica non prevista per il documento',3);span(row,1,row,LAST);
- const ref=`D${first}:G${end}`;
- const tail=`<conditionalFormatting sqref="${ref}">`+['✓','✗','NA'].map((v,p)=>`<cfRule type="cellIs" dxfId="${p}" priority="${p+1}" operator="equal"><formula>"${xe(v)}"</formula></cfRule>`).join('')+'</conditionalFormatting>'+`<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${ref}"><formula1>"${xe(ESI.join(','))}"</formula1></dataValidation></dataValidations>`;
- return cellsXml(C,H,M,[5,40,24,9,9,9,9,24,70],{pane:R0,tail,fitH:1});
+ put(row,1,'Legenda colonna F: ✓ verifica superata · ✗ non superata (motivo nella colonna Note) · NA non applicabile · cella vuota: da verificare a mano · – verifica non prevista per il documento. Colonna G: integrazioni o modifiche richieste, da compilare a cura del controllore. Le note della colonna H sono segnalazioni del pre-controllo automatico e non costituiscono di per sé richieste di integrazione.',22);
+ for(let c=2;c<=LAST;c++)put(row,c,'',22);span(row,1,row,LAST);H[row]=40;row+=2;
+ /* riepilogo del controllo: dati già prodotti dall'app (intestazione, conteggi, verifiche automatiche) */
+ put(row,1,'Riepilogo del controllo',26);for(let c=2;c<=LAST;c++)put(row,c,'',26);span(row,1,row,LAST);H[row]=18;row++;
+ const pair=(l1,v1,l2,v2)=>{put(row,1,l1,21);put(row,2,v1,22);put(row,3,'',22);put(row,4,'',22);span(row,2,row,4);put(row,5,l2,21);put(row,6,v2,22);put(row,7,'',22);put(row,8,'',22);span(row,6,row,8);
+  H[row]=Math.max(17,12*Math.max(lines(v1,90),lines(v2,100))+5);row++};
+ pair('Azienda',r.asst||'','Data del controllo',r.data||'');
+ pair('Oggetto gara',r.ogg||'','RUP (da elenco)',r.rup||'');
+ pair('Progetto',r.tit||'','Linea di investimento',r.linea||'');
+ const app=CL.docs.filter(d=>r.vals[d.id+'.pres']!=='NA'),pres=app.filter(d=>r.vals[d.id+'.pres']==='✓').length;
+ const nNo=ITEMS.filter(i=>r.vals[i.id]==='✗').length,nE=ITEMS.filter(i=>!r.vals[i.id]&&r.vals[i.d.id+'.pres']==='✓').length;
+ put(row,1,Object.keys(r.vals).length?`Documenti presenti: ${pres} su ${app.length}   ·   Verifiche non superate (✗): ${nNo}   ·   Verifiche da completare a mano: ${nE}`:'Documenti presenti: ___ su ___   ·   Verifiche non superate (✗): ___   ·   Verifiche da completare a mano: ___',23);for(let c=2;c<=LAST;c++)put(row,c,'',23);span(row,1,row,LAST);H[row]=20;row++;
+ if(r.ver){const v=String(r.ver).replace(/ · (?=[✓!] )/g,'\n');put(row,1,'Verifiche automatiche',21);put(row,2,v,22);for(let c=3;c<=LAST;c++)put(row,c,'',22);span(row,2,row,LAST);
+  H[row]=Math.min(400,12*lines(v,190)+4);row++}
+ const ref=`F${first}:F${end}`;
+ const tail=`<conditionalFormatting sqref="${ref}">`+['✓','✗','NA'].map((v,p)=>`<cfRule type="cellIs" dxfId="${p}" priority="${p+1}" operator="equal"><formula>"${xe(v)}"</formula></cfRule>`).join('')+'</conditionalFormatting>'+`<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${ref}"><formula1>"${xe(ESI.join(','))}"</formula1></dataValidation></dataValidations><printOptions horizontalCentered="1"/>`;
+ return cellsXml(C,H,M,W,{paneXY:[4,2],tail,fitH:0});
 }
 function refXml(){
  const C={},H={},M=[],put=(a,b,v,s)=>{(C[a]=C[a]||{})[b]={v,s}};
@@ -1425,7 +1458,7 @@ async function buildXlsx(groups){
  nm('Riferimenti');z.file(`xl/worksheets/sheet${names.length}.xml`,refXml());
  z.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${names.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`);
  z.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
- z.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${xe(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`);
+ z.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${xe(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>${names.length>1?'<definedNames>'+names.slice(0,-1).map((n,i)=>`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${xe(n.replace(/'/g,"''"))}'!$1:$2</definedName>`).join('')+'</definedNames>':''}</workbook>`);
  z.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${names.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
  z.file('xl/styles.xml',STY);
  return z.generateAsync({type:(typeof window==='undefined'?'nodebuffer':'blob'),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
