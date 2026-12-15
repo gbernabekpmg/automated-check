@@ -1,6 +1,6 @@
 # Stato del progetto automated-check
 
-Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: M6b2, commit `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
+Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: M6b3, commit `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
 
 Questo documento riassume lo stato operativo. Il codice e la cronologia Git sono la fonte definitiva: prima di ogni modifica verificare branch, HEAD e `git status --short`.
 
@@ -43,6 +43,7 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 | DNSH: applicabilità, schede, compilazione preliminare | sì (M1–M5) | sì | da verificare |
 | DNSH: riconoscimento posizionale delle intestazioni delle schede | sì (M7a) | sì | da verificare |
 | DNSH: note CUP/CIG per singolo file di checklist (M6b2) | sì (`1921e4a`) | sì | rinviato (vedi sezione E) |
+| DNSH: dettaglio delle firme per singolo file di checklist (M6b3) | sì (`8c9d5b4`) | sì | non verificato (vedi sezione E) |
 
 Per «Manuale», i collaudi in Edge documentati sono quelli di M6a e M6b1 (sezione E). Le altre voci sono da confermare.
 
@@ -62,6 +63,7 @@ Per «Manuale», i collaudi in Edge documentati sono quelli di M6a e M6b1 (sezio
 |---|---|---|
 | M6a | `c6b1db6` Add CUP/CIG mismatch warnings for mixed dossiers | Avviso preventivo, non bloccante, su documenti di fascicoli diversi. Nuova funzione `codeCheck(C,G)`, chiamata da `verify()`: per ogni documento confronta i codici già estratti (`found`/`has`, nessuna rilettura dei PDF) con CUP e CIG di riferimento e con l'elenco. Distingue: codice diverso (CUP diverso, oppure CIG associato nell'elenco solo a un altro CUP: «possibile altro fascicolo»); codice diverso o aggiuntivo da verificare (CIG dello stesso CUP, CIG non in elenco, codici aggiuntivi oltre al riferimento); codice non rilevato (solo per i tipi che prevedono CUP/CIG); non verificabile (scansione o lettura non riuscita). Documenti non classificati inclusi solo per i codici diversi. Indicatore accordo quadro dell'elenco solo informativo. Avvertenza quando il riferimento è compilato automaticamente. Nel riquadro «Verifiche»: sintesi con dettaglio espandibile; stesso testo nella riga Excel «Verifiche automatiche». In `verify()` i conteggi «CUP/CIG letto in n su N» sono limitati ai tipi che prevedono il codice e sostituiscono le righe «N documenti riportano un altro CUP/CIG». Invariati: `found`, `has`, `CUPRX`, `CIGRX`, `identify`, celle CUP/CIG dell'Excel, classificazione, firme, RUP/DEC, titolari effettivi, DNSH, struttura Excel. |
 | M6b1 | `dbdd69f` Extend CIG extraction and flag uncertain TE sources | Estrazione CIG estesa, solo dopo un'etichetta CIG riconosciuta e con validazione del formato (10 caratteri esadecimali, oppure X/Y/Z seguito da 9, con almeno una cifra): etichetta «Codice identificativo (della/di) gara», qualificatori accordo quadro/derivato/attuativo/lotto (solo informativi), elenchi di codici separati da virgola, punto e virgola, barra o «e», codici spezzati da spazi. Nessuna inferenza dal nome del file o da campi modulo isolati. `CIGRX`, `has()` e M6a invariati; M6a usa i codici estratti. Titolari effettivi: un CIG discordante non esclude il documento; i suoi dati restano visibili con «pertinenza al fascicolo da verificare», ma una fonte incerta non produce da sola ✓ o ✗. Vale anche per la Comunicazione e per le dichiarazioni RUP/DEC, senza eccezioni per accordi quadro. |
+| M6b3 | `8c9d5b4` Add per-file signature details for DNSH checklists | Nella voce «Checklist DNSH» (riga 11, note) un dettaglio delle firme per singolo file, costruito in `propose()` con i dati PAdES/CAdES già in memoria (nessuna rilettura, parser invariati). Per ogni file: firma rilevata, nessuna firma digitale rilevata (non esclude una firma autografa) o verifica non eseguibile; firmatari identificati, contando una volta la stessa persona, firme con firmatario non identificato indicate a parte, marche temporali non conteggiate come firme; controllo dell'impronta (coincidente, difformità rilevata o non determinabile) separato dalla validazione della firma: certificato, revoca e catena non verificati; RUP riconosciuto solo dal firmatario identificato (un nome nel testo non dimostra la firma), altrimenti da verificare; ruolo dell'operatore economico sempre da verificare. Un PDF con più schede resta una sola voce; le firme non si sommano tra checklist. Nella nota aggregata della sola voce DNSH sono sostituite le diciture «Firme digitali integre» e «Solo N firma su M attese» ed è escluso «?» dall'elenco dei firmatari. Esiti delle celle invariati, G20 compresa. |
 | M6b2 | `1921e4a` Add per-file CUP and CIG notes for DNSH checklists | Nella voce «Checklist DNSH» (riga 11, note) un dettaglio CUP/CIG per singolo file, costruito in `propose()` con i codici già estratti (`found`/`has`, nessuna rilettura). Per ogni file anomalo: codice diverso (atteso e rilevato), riferimento presente con codici aggiuntivi (da verificare, nessun collegamento dedotto), codice non rilevato in un file leggibile, file scansionato o non leggibile non verificabile automaticamente. Un campo senza riferimento impostato non è valutato. Nessuna nota per i file coerenti; un PDF con più schede resta una sola voce; con un solo file non si ripete ciò che dice già la nota di categoria. Esiti delle celle CUP/CIG e di categoria invariati: un ✓ di categoria può convivere con un file discordante. Invariati `found`, `has`, `codeCheck`, `verify`, `teCheck`, C7, struttura Excel e controlli DNSH. |
 | M6b1, correzione | `ce61426` Preserve relevant TE fallback with discordant communications | In `teCheck()` una Comunicazione con CIG discordante non è più fonte principale. Restano principali le Comunicazioni leggibili con il CIG atteso o senza CIG rilevabile; altrimenti si usa il fallback sulle attestazioni pertinenti, che resta fonte non certa. I TE della Comunicazione discordante si aggiungono solo se non già presenti, come dati da verificare; la Comunicazione non è usata come termine di confronto per le attestazioni e non è descritta come «assente». |
 
@@ -70,6 +72,18 @@ Il merge `679ae6b` ha solo integrato il commit remoto `9a3d484`, che ha aggiunto
 **M5 e M7a non sono validate manualmente in Edge.** Dopo la correzione, le Checklist 3 e 4 reali sono state verificate con test automatici headless sui file autorizzati, tenuti fuori dal repository. Manca il collaudo in Edge.
 
 ## E. Test
+
+### M6b3 (`8c9d5b4`)
+
+| Prova | Esito |
+|---|---|
+| Test automatici M6b3 (fixture e certificati sintetici): file firmato e file non firmato; RUP nel certificato e RUP solo nel testo; stessa persona due volte, marca temporale PAdES, firmatario non identificato; difformità PAdES; CAdES con impronta coincidente, integrità non determinabile e difformità; file non analizzabile; PDF con più schede; nessuna checklist; riferimento RUP non disponibile | 31/31 PASS |
+| Regressioni prima/dopo rispetto a `1921e4a`: M1–M3 24/24, M4 25/26 (caso 12 preesistente, identico alla base), M5 27/27, M6a 50/50, M6b2 invariata, M7a 30/30, correzione M7a 24/24, titolari effettivi 21/21, OneDrive/drag & drop 12/12, estrazione CIG 32/32 e 20/20, classificazione identica | nessuna nuova regressione |
+| Excel (194 file) | 137 differenze, tutte nella sola parte firma della nota I20; C7, G20 e note CUP/CIG di M6b2 invariati |
+
+NON VERIFICATO per M6b3: collaudo in Edge; leggibilità della nota I20 in Excel desktop.
+
+Casi automatici non coperti (né PASS né FAIL): firmatario coerente con il RUP dichiarato ma diverso dall'elenco; errore di lettura PAdES (`sigChk`); marca temporale CAdES.
 
 ### M6b2 (`1921e4a`)
 
@@ -144,7 +158,8 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 
 - **M6b1, limiti dell'estrazione:** non estratti i valori isolati dei campi modulo (richiederebbe di modificare `readPdf`), i qualificatori fuori dall'elenco previsto e gli elenchi che proseguono a capo. Resta un rischio residuo di falso positivo per una parola di aspetto esadecimale subito dopo un'etichetta CIG. I qualificatori estratti sono solo informativi.
 - **M6b2, presentazione:** il dettaglio per file è agganciato alla nota CUP (o CIG se il CUP non è impostato), quindi nell'Excel compare con il prefisso «CUP:» anche quando riguarda il CIG. Il pre-controllo non sostituisce la verifica manuale.
-- **XLSX in busta P7M:** fuori perimetro.
+- **XLSX in busta P7M:** fuori perimetro, nessuna estensione prevista in M6b.
+- **M6b3, firme:** il controllo disponibile è il solo riscontro dell'impronta; non sono verificati certificato, revoca e catena. Il dettaglio è per file, non per scheda.
 - **M6b1, titolari effettivi in fallback:** i dati delle attestazioni non producono mai ✓ (scelta preesistente). Con sole fonti discordanti l'esito resta da verificare.
 - **M6a, celle Excel:** la cella CUP/CIG di una categoria resta ✓ se almeno un documento contiene il riferimento; il documento estraneo è segnalato solo nel riquadro e nella riga «Verifiche automatiche».
 - **M6a, presentazione:** il riquadro «Verifiche» ha altezza limitata e scorre; con molti documenti il testo della cella «Verifiche automatiche» può essere lungo.
@@ -164,14 +179,14 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 - **M6b** (diagnostica del 2026-12-14, da autorizzare), suddivisa in interventi indipendenti:
   - M6b1: completata (`dbdd69f`, `ce61426`);
   - M6b2: completata (`1921e4a`), collaudo in Edge rinviato;
-  - M6b3: firme delle checklist DNSH per file, distinguendo presenza, integrità, firmatario e ruolo (RUP, operatore economico).
+  - M6b3: completata (`8c9d5b4`), collaudo in Edge non verificato.
 - **M7b–M7d:** sul lettore posizionale di M7a: M7b individuazione di tabella, colonne e righe di controllo; M7c risposte per riga (caselle grafiche, campi modulo con posizione, testo nella cella); M7d motivazioni ed esiti per riga. Da decidere prima di M7d: criterio di motivazione sufficiente, righe pertinenti nel caso non applicabile, eventuale uso di ✓/✗.
 - Distinzione delle attestazioni RUP/DEC: due dichiarazioni distinte, ciascuna firmata dal proprio dichiarante.
 - Eventuali miglioramenti della gestione manuale dei documenti non accessibili.
 
 ## H. Prossimo passaggio
 
-M6b3: dettaglio delle firme per file delle checklist DNSH. Resta da eseguire il collaudo in Edge di M6b2. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
+Diagnosi M7b (struttura delle tabelle DNSH). Restano da eseguire il collaudo in Edge di M6b2 (rinviato) e di M6b3. Restano da collaudare in Edge M5 e M7a corretta sui documenti DNSH reali, Checklist 3 e 4 comprese, e il dettaglio espandibile di M6a.
 
 ## Come aggiornare questo file
 
