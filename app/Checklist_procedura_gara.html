@@ -451,11 +451,19 @@ function byText(d){
 }
 const CUPRX=/\b[A-Z]\d{2}[A-Z]\d{2}[0-9A-Z]{9}\b/g;
 const CIGRX=/C\.?\s?I\.?\s?G\.?\s*(?:N\.|NR\.?|N°|NUMERO|CODICE)?[^A-Z0-9]{0,12}([0-9A-Z]{10})\b/g;
+/* M6b1: varianti aggiuntive, solo dopo un'etichetta CIG riconosciuta e con validazione del formato (10 esadecimali, oppure X/Y/Z + 9 esadecimali, con almeno una cifra); le catture di CIGRX restano invariate */
+const CIGQS='ACCORDO\\s+QUADRO|A\\.?Q\\.?|DERIVATO|ATTUATIVO|LOTTO\\s*(?:N\\.?|N°|NR\\.?)?\\s*\\d{1,3}';
+const CIGRX2=new RegExp('(?:\\bC\\.?\\s?I\\.?\\s?G\\.?|\\bCODICE\\s+IDENTIFICATIVO\\s+(?:DELLA\\s+|DI\\s+)?GARA(?:\\s*\\(\\s*C\\.?I\\.?G\\.?\\s*\\))?)\\s*(?:N\\.|NR\\.?|N°|NUMERO)?\\s*(?:(?:DELL[\'’]\\s*|DEL\\s+)?('+CIGQS+'))?[^A-Z0-9]{0,12}([0-9A-Z](?:[ \\t]?[0-9A-Z]){9})(?![0-9A-Z])','g');
+const CIGLS=new RegExp('[ \\t]*(?:,|;|/|\\bED?\\b)[ \\t]*(?:C\\.?I\\.?G\\.?[ \\t]*)?(?:('+CIGQS+')[ \\t]*)?:?[ \\t]*([0-9A-Z]{10})(?![0-9A-Z])','y');
+const CIGV=x=>/\d/.test(x)&&/^(?:[0-9A-F]{10}|[XYZ][0-9A-F]{9})$/.test(x);
+const cigQ=q=>/QUADRO|^A\.?Q/.test(q)?'accordo quadro':/DERIVATO/.test(q)?'derivato':/ATTUATIVO/.test(q)?'attuativo':'lotto '+(q.match(/\d+/)||[''])[0];
 function found(d){
  if(d._f)return d._f;const T=(d.text||'').toUpperCase();
  const cup=[...new Set(T.match(CUPRX)||[])];
  const cig=[...new Set([...T.matchAll(CIGRX)].map(m=>m[1].toUpperCase()).filter(x=>/\d/.test(x)&&/[A-Z0-9]/.test(x)))];
- return d._f={T,Tn:T.replace(/\s+/g,''),cup,cig};
+ const cq={};for(const m of T.matchAll(CIGRX2)){let e=m.index+m[0].length,x=m[2].replace(/[ \t]/g,'');if(!CIGV(x))continue;cig.push(x);if(m[1])cq[x]=cigQ(m[1]);
+  for(let c;(CIGLS.lastIndex=e,c=CIGLS.exec(T))&&CIGV(c[2]);e=CIGLS.lastIndex){cig.push(c[2]);if(c[1])cq[c[2]]=cigQ(c[1])}}
+ return d._f={T,Tn:T.replace(/\s+/g,''),cup,cig:[...new Set(cig)],cq};
 }
 const has=(d,code)=>{const f=found(d);return!!code&&(f.T.includes(code)||f.Tn.includes(code))};
 
@@ -926,17 +934,19 @@ function teCheck(){
  const coi=L.filter(x=>x.tipo==='coi'&&!x.scan),coiAll=L.filter(x=>x.tipo==='coi'),tea=L.filter(x=>x.tipo==='tea'),tes=L.filter(x=>x.tipo==='tes');
  const rup=rupOf(up($('#cup').value));const rupCoi=rup&&coi.length?coi.some(c=>sigMatch(rup,c)||nameIn(rup,toks(c))):null;
  const cigKo=x=>!!G&&found(x).cig.length>0&&!has(x,G);
- const C=tes.map(teCom),A=tea.map(d=>({...teAtt(d),ko:cigKo(d)})),prim=C.filter(c=>c.st==='ok'),mode=prim.length?'Comunicazione':tea.length?'attestazioni TE/RL':'',R=[];
- for(const c of prim)for(const t of c.te)if(!R.some(x=>x.oe===c.oe&&['cf','nome'].includes(tePair(x,t))))R.push({...t,oe:c.oe,f:c.f,rel:!t.unc&&!c.why.length});
- if(!prim.length)for(const a of A)if(a.st==='ok'&&!a.ko)for(const t of a.te)if(!R.some(x=>['cf','nome'].includes(tePair(x,t))))R.push({...t,oe:a.oe,f:a.f,rel:false});
+ /* M6b1: un CIG diverso non esclude il documento; i suoi dati restano utilizzabili ma con pertinenza al fascicolo da verificare (mai ✓ né ✗ dalla sola discordanza) */
+ const cigO=x=>G?found(x).cig.filter(c=>c!==G):[],cigN=x=>{const o=cigO(x);return!o.length?'':cigKo(x)?' – CIG '+o.join(', ')+' diverso da quello della procedura: pertinenza al fascicolo da verificare':' – riporta anche il CIG '+o.join(', ')+' oltre a quello della procedura (nessun collegamento dedotto)'};
+ const C=tes.map(d=>({...teCom(d),ko:cigKo(d),cn:cigN(d)})),A=tea.map(d=>({...teAtt(d),ko:cigKo(d),cn:cigN(d)})),prim=C.filter(c=>c.st==='ok'),mode=prim.length?'Comunicazione':tea.length?'attestazioni TE/RL':'',R=[];
+ for(const c of prim)for(const t of c.te)if(!R.some(x=>x.oe===c.oe&&['cf','nome'].includes(tePair(x,t))))R.push({...t,oe:c.oe,f:c.f,rel:!t.unc&&!c.why.length&&!c.ko,inc:c.ko?c.f:''});
+ if(!prim.length)for(const a of A)if(a.st==='ok')for(const t of a.te)if(!R.some(x=>['cf','nome'].includes(tePair(x,t))))R.push({...t,oe:a.oe,f:a.f,rel:false,inc:a.ko?a.f:''});
  const nTe=t=>t.n+cfM(t.cf);
  /* righe 1 e 5 */
  const notTes=C.map(c=>c.f+': '+(c.st==='illeggibile'?'presente ma illeggibile ('+c.why.join('; ')+'): TE non estratti, verifica manuale':
   'operatore '+oeN(c.oe)+(c.dich?'; dichiarante '+c.dich.n+(c.dich.q?' ('+c.dich.q+')':' (qualità non determinabile)'):'; dichiarante non leggibile')+(c.crit?'; criterio: '+c.crit:'')+
-  (c.te.length?'; TE: '+c.te.map(t=>nTe(t)+(t.src?' – '+t.src:'')+(t.unc?' [incerto]':'')).join('; '):'')+(c.st==='insufficiente'?' – presente ma insufficiente':'')+(c.why.length?' – da verificare: '+c.why.join('; '):''))).join('\n');
+  (c.te.length?'; TE: '+c.te.map(t=>nTe(t)+(t.src?' – '+t.src:'')+(t.unc?' [incerto]':'')).join('; '):'')+(c.st==='insufficiente'?' – presente ma insufficiente':'')+(c.why.length?' – da verificare: '+c.why.join('; '):'')+c.cn)).join('\n');
  const notTea=A.map(a=>{if(a.st==='illeggibile')return a.f+': presente ma illeggibile, dati non estratti';
   let s=a.f+': '+(a.decl.length?a.decl.map(x=>x.n+' ('+(x.q||'qualità non determinabile')+')').join('; '):'dichiarante non leggibile')+'; operatore '+oeN(a.oe)+'; TE indicati: '+(a.te.length?a.te.map(t=>nTe(t)+' – '+t.via).join('; '):'nessuno esplicito');
-  if(a.ko)return s+' – CIG diverso da quello della procedura: non incrociata';
+  s+=a.cn;
   if(prim.length){const cm=prim.filter(c=>oeSame(c.oe,a.oe)===true);
    if(!cm.length)return s+' – '+(prim.some(c=>oeSame(c.oe,a.oe)===false)?'operatore diverso da quello delle Comunicazioni: non confrontata':'operatore non abbinabile con certezza alla Comunicazione: da verificare');
    const RT=R.filter(x=>cm.some(c=>c.oe===x.oe)),out=[];
@@ -953,20 +963,20 @@ function teCheck(){
   if(!R.length)why.push('Nessun titolare effettivo ricavabile dai documenti'+(why0?' ('+why0+(tea.length?'; nessun TE esplicito nelle attestazioni TE/RL leggibili':'')+')':'')+': confronto con le dichiarazioni RUP/DEC da fare a mano');
   else for(const d of coiAll){const f=short(d.name);
    if(d.scan){K.push({f,ok:false});why.push(f+': illeggibile, non confrontata');continue}
-   if(cigKo(d)){K.push({f,ok:false});why.push(f+': CIG diverso da quello della procedura, non confrontata');continue}
-   const s=teSec(d);if(!s){K.push({f,ok:false});why.push(f+': sezione dedicata ai TE non individuata, da verificare');continue}
-   if(!s.E.length){K.push({f,ok:false});why.push(f+': sezione TE senza nominativi leggibili, da verificare');continue}
+   const pk=cigKo(d),pn=cigN(d)?' ['+cigN(d).slice(3)+(pk?' – confronto non conclusivo, nessun esito negativo automatico':'')+']':'';
+   const s=teSec(d);if(!s){K.push({f,ok:false});why.push(f+': sezione dedicata ai TE non individuata, da verificare'+pn);continue}
+   if(!s.E.length){K.push({f,ok:false});why.push(f+': sezione TE senza nominativi leggibili, da verificare'+pn);continue}
    const used=new Set,res=[];let good=true,ko=[];
    for(const t of R){const sm=s.E.filter(x=>oeSame(t.oe,x.oe)===true),un=s.E.filter(x=>oeSame(t.oe,x.oe)===null);
     const hit=(L2)=>L2.map(x=>[x,tePair(t,x)]).filter(x=>x[1]),hs=hit(sm),hu=hit(un),homo=R.filter(y=>y!==t&&nKey(y.n)===nKey(t.n)).length>0;
     [...hs,...hu].forEach(x=>used.add(x[0]));
-    if(hs.some(x=>x[1]==='nome')&&!homo){res.push(t.n+': citato'+(t.rel?'':' (fonte non certa)'));if(!t.rel)good=false;continue}
+    if(hs.some(x=>x[1]==='nome')&&!homo){res.push(t.n+': citato'+(t.rel?'':' (fonte non certa'+(t.inc?': pertinenza di '+t.inc+' da verificare':'')+')'));if(!t.rel)good=false;continue}
     good=false;
     if(hs.length||hu.length){res.push(t.n+': '+(homo?'omonimia tra TE, da verificare':hs.some(x=>x[1]==='nome')||hu.some(x=>x[1]==='nome')?'citato, operatore non verificabile':'citato con nominativo parziale, da verificare'));continue}
     if(sm.length&&t.rel&&prim.length){ko.push(t.n);res.push(t.n+' ('+oeN(t.oe)+'): non citato nella sezione TE')}
-    else res.push(t.n+': '+(sm.length?'non citato nella sezione TE (fonte non certa: da verificare)':un.length?'non trovato; operatori della sezione non verificabili, da verificare':'operatore '+oeN(t.oe)+' non citato nella sezione: contesto diverso, non confrontato'))}
+    else res.push(t.n+': '+(sm.length?'non citato nella sezione TE (fonte non certa'+(t.inc?', pertinenza di '+t.inc+' da verificare':': da verificare')+')':un.length?'non trovato; operatori della sezione non verificabili, da verificare':'operatore '+oeN(t.oe)+' non citato nella sezione: contesto diverso, non confrontato'))}
    const ex=s.E.filter(x=>!used.has(x));
-   K.push({f,ok:good,ko:ko.length});why.push(f+': '+res.join('; ')+(ex.length?' · nominativi aggiuntivi (nessuna bocciatura): '+ex.map(x=>x.n+(x.oe?' – '+x.oe.n:'')).join('; '):''))}
+   K.push({f,ok:good&&!pk,ko:pk?0:ko.length});why.push(f+': '+res.join('; ')+(ex.length?' · nominativi aggiuntivi (nessuna bocciatura): '+ex.map(x=>x.n+(x.oe?' – '+x.oe.n:'')).join('; '):'')+pn)}
   if(R.length){if(K.some(k=>k.ko))e='✗';else if(prim.length&&K.length&&K.every(k=>k.ok)&&C.every(c=>c.st==='ok'))e='✓'}
   if(R.length&&!prim.length)why.unshift('Fonte: TE esplicitamente indicati nelle attestazioni TE/RL ('+why0+'); esito da verificare');
   else if(R.length&&C.some(c=>c.st!=='ok'))why.unshift('Fonte: Comunicazione (alcune Comunicazioni non utilizzabili: '+C.filter(c=>c.st!=='ok').map(c=>c.f+' '+c.st).join(', ')+')');
