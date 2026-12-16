@@ -71,7 +71,7 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
 .mode{width:auto;min-height:36px;margin-top:5px;padding:3px 10px;font-size:17px;font-weight:760;color:#173253}
 body.mg .aonly,body:not(.mg) .gonly{display:none!important}
 .gex{display:flex;align-items:flex-end;padding-bottom:7px}
-#gmain:empty,#gfat:empty{display:none}#gfat{flex-shrink:0}#gfat .fh{font-weight:700;color:#173253;margin-top:2px}#gmain button{margin:3px 4px 0 0}
+#gmain:empty{display:none}.gfx{grid-column:1/-1;font-size:12px;line-height:1.35}.gfx:empty{display:none}.gfx .gsum{padding:4px 8px;border-radius:6px}.gfx .gsum.ok{background:var(--okb);color:#0b5a45}.gfx .gsum.ko{background:var(--warnb);color:#6b3f00}.gfx .gsum.nt{background:#eef3fa;color:#173253}.gfx summary{cursor:pointer;color:#173253;font-weight:600;margin-top:3px}.gfx details>div{padding:1px 0 1px 18px}.gfx details>.ko{color:#6b3f00}.gfx details>.s{color:var(--mute)}#gmain button{margin:3px 4px 0 0}
 .ginv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 10px;font-size:12px;max-height:190px;overflow:auto;flex-shrink:0}
 .ginv .gih{grid-column:1/-1;color:var(--mute);font-size:11.5px}
 .gi{display:flex;justify-content:space-between;gap:8px;padding:3px 8px;border-radius:7px;background:#f3f6fb}.gi b{font-weight:600;white-space:nowrap}
@@ -131,7 +131,6 @@ body.mg .aonly,body:not(.mg) .gonly{display:none!important}
   <section class="card" aria-labelledby="h3p">
     <div class="ch"><h2 id="h3p"><span class="num">3</span>Documenti caricati <span id="nDoc" class="tag"></span></h2><button class="sm" id="reset">Svuota</button></div>
     <div class="ginv gonly" id="ginv"></div>
-    <div class="ver gonly" id="gfat"></div>
     <div class="list" id="list"><div class="empty">Nessun documento caricato</div></div>
     <div class="status" id="st" aria-live="polite"></div>
     <button class="dl alt aonly" id="dl" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Scarica la check-list</button>
@@ -1702,6 +1701,7 @@ const GHINT=[['qf24',/f24.*(quiet|ricevut)|(quiet|ricevut).*f24/],['f24',/f24/],
 const gHint=d=>{const n=gN(d.name.split('/').pop().replace(/\.(pdf|p7m|jpe?g|png|tiff?)$/gi,'').replace(/[_-]+/g,' '));return(GHINT.find(([,rx])=>rx.test(n))||[''])[0]};
 const gT=d=>d.gman?d.gtipo:d.state==='lettura'?'':(d.gp===undefined?(d.gp=gClassify(d)):d.gp);
 const gOk=d=>d.state==='letto'&&!d.scan;
+const GFX=new WeakMap();
 function gRender(){const l=$('#list'),D=GJ.S.docs;
  if(!D.length){l.replaceChildren(el('div',{class:'empty'},'Nessun documento caricato'));$('#nDoc').textContent='';gInv();return}
  l.replaceChildren(...D.map(d=>{const nm=d.name.split('/').pop(),tags=[],t=gT(d);
@@ -1721,9 +1721,10 @@ function gRender(){const l=$('#list'),D=GJ.S.docs;
   if(d.gman)tags.push(el('span',{class:'tag'},'tipo scelto a mano'));
   else if(!t&&d.state!=='lettura'){const h=gHint(d);if(h)tags.push(el('span',{class:'tag',title:'Il nome del file è solo un indizio: scegli il tipo se è corretto'},'dal nome del file: '+GTN[h]+'?'))}
   const sel=el('select',{'aria-label':'Tipo di documento: '+nm,class:t?'':'unk',onchange:e=>{d.gtipo=e.target.value;d.gman=true;gRender();gFill();tabsDraw()}},...GTIPI.map(([v,x])=>{const o=el('option',{value:v},x);if(v===t)o.selected=true;return o}));
+  const fx=el('div',{class:'gfx'});GFX.set(d,fx);
   return el('div',{class:'f'},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags)),sel,
-   el('button',{class:'x','aria-label':'Rimuovi '+nm,title:'Rimuovi',onclick:()=>{GJ.S.docs=GJ.S.docs.filter(x=>x!==d);gRender();gFill();tabsDraw()}},'✕'))}));
- $('#nDoc').textContent=String(D.length);gInv()}
+   el('button',{class:'x','aria-label':'Rimuovi '+nm,title:'Rimuovi',onclick:()=>{GJ.S.docs=GJ.S.docs.filter(x=>x!==d);gRender();gFill();tabsDraw()}},'✕'),fx)}));
+ $('#nDoc').textContent=String(D.length);gInv();gFat()}
 /* inventario: tipologie proposte o scelte; nessuna voce è validata. Con «Esente IVA» le voci IVA sono NA, senza togliere i file */
 function gInv(){const D=GJ.S.docs.filter(d=>d.state!=='lettura'),unk=D.filter(d=>!gT(d)).length,rows=[];
  for(const[id,lab]of GTIPI){if(!id)continue;const F=D.filter(d=>gT(d)===id),nr=F.filter(d=>!gOk(d)).length;let c,t;
@@ -1793,16 +1794,23 @@ const GUE=/finanziat\w*\s*dal{1,2}\s*['’`]?\s*unione\s*europea|\bne(?:x|xt|tx)
 const GCUPL=/\bC\.?\s?U\.?\s?P\.?\b\W{0,15}([A-Z]\d{2}[A-Z]\d{2}[0-9A-Z]{9})\b/gi;
 const gEsc=s=>s.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&');
 const gSig=d=>d.sigs.some(s=>s.kind!=='Marca temporale')?'firma rilevata, da verificare':'firma non rilevata, da verificare';
-function gFatX(d){const T=d.text||'',U=T.toUpperCase(),at=(v,i)=>({v,pg:gPg(d,i)});
- const nums=[];for(const rx of[new RegExp('numero\\s+(?:del\\s+)?(?:documento|fattura)\\s*[:.]?\\s*'+GFTOK,'gi'),new RegExp('\\bfattura\\s+(?:elettronica\\s+)?(?:n\\.|n°|nr\\.?|numero)\\s*[:.]?\\s*'+GFTOK,'gi')])
-  for(const m of T.matchAll(rx))if(!nums.some(x=>x.v.toUpperCase()===m[1].toUpperCase()))nums.push(at(m[1],m.index));
+/* estremi della fattura: prima nel blocco «Dati generali» (dal titolo alla sezione successiva), se identificabile e se contiene numero o data;
+   altrimenti nell'intero testo. Il numero deve contenere almeno una cifra: parole come «documento» o «Data» non sono estremi */
+function gEstr(T,o,at){const nums=[];
+ for(const rx of[new RegExp('numero\\s+(?:del\\s+)?(?:documento|fattura)\\s*[:.]?\\s*'+GFTOK,'gi'),new RegExp('\\bfattura\\s+(?:elettronica\\s+)?(?:n\\.|n°|nr\\.?|numero)\\s*[:.]?\\s*'+GFTOK,'gi')])
+  for(const m of T.matchAll(rx))if(/\d/.test(m[1])&&!nums.some(x=>x.v.toUpperCase()===m[1].toUpperCase()))nums.push(at(m[1],o+m.index));
  let data=null;const md=new RegExp('data\\s+(?:del\\s+)?(?:documento|fattura|emissione)\\s*[:.]?\\s*'+GDT,'i').exec(T);
- if(md)data=at(md[1],md.index);else if(nums.length){const i=T.search(new RegExp(gEsc(nums[0].v)+'\\s+del\\s+\\d','i'));if(i>=0){const m=new RegExp(gEsc(nums[0].v)+'\\s+del\\s+'+GDT,'i').exec(T.slice(i));if(m)data=at(m[1],i)}}
+ if(md)data=at(md[1],o+md.index);else if(nums.length){const i=T.search(new RegExp(gEsc(nums[0].v)+'\\s+del\\s+\\d','i'));if(i>=0){const m=new RegExp(gEsc(nums[0].v)+'\\s+del\\s+'+GDT,'i').exec(T.slice(i));if(m)data=at(m[1],o+i)}}
+ return{nums,data}}
+function gFatX(d){const T=d.text||'',U=T.toUpperCase(),at=(v,i)=>({v,pg:gPg(d,i)});
+ let E=null,dg=false;const bg=/^[^\n]*\bdati\s+generali\b[^\n]*$/im.exec(T);
+ if(bg){const s=bg.index,r=T.slice(s+bg[0].length),q=r.search(/\n\s*(?:dati\s+(?!generali)|dettaglio\s+linee|riepilogo)/i),B=gEstr(T.slice(s,q<0?T.length:s+bg[0].length+q),s,at);if(B.nums.length||B.data){E=B;dg=true}}
+ if(!E)E=gEstr(T,0,at);
  const mf=/(?:cedente\s*\/?\s*prestatore|fornitore)\s*[:.]?\s*(?:denominazione\s*[:.]?\s*)?([^\n]{3,60})/i.exec(T);
  const cup=[];for(const m of T.matchAll(GCUPL)){const v=m[1].toUpperCase();if(!cup.some(x=>x.v===v))cup.push(at(v,m.index))}
  const cig=found(d).cig.map(v=>{const i=U.indexOf(v);return i<0?{v,pg:null}:at(v,i)});
  const mu=GUE.exec(T);
- return{nums,data,forn:mf?mf[1].trim():'',cup,cig,ue:mu?at(mu[0],mu.index):null}}
+ return{nums:E.nums,data:E.data,dg,forn:mf?mf[1].trim():'',cup,cig,ue:mu?at(mu[0],mu.index):null}}
 const gFornTok=f=>(gN(f).split(/[^a-z0-9]+/).find(w=>w.length>=4&&!/^(?:srl|spa|sas|snc|societa|soc|coop|cooperativa|ditta|impresa)$/.test(w))||'');
 /* righe degli Allegati 12 che richiamano numero e data della fattura; il fornitore solo se le righe sono più di una */
 function gA12Link(x,A){if(!x.nums.length||x.nums.length>1||!x.data)return{st:'nolink'};
@@ -1817,33 +1825,45 @@ function gA12Link(x,A){if(!x.nums.length||x.nums.length>1||!x.data)return{st:'no
  const cigs=[...new Set([...U.matchAll(/\bC\.?\s?I\.?\s?G\.?(?![A-Z0-9])\s*[:.]?\s*([0-9A-Z]{10})(?![0-9A-Z])/g)].map(m=>m[1]).filter(v=>/\d/.test(v)))];
  if(!cigs.length&&/\bC\.?\s?I\.?\s?G\.?\s*:?\s*$/i.test(ln)&&!/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}/.test(z.nx)){const m=/^\s*([0-9A-Z]{10})(?![0-9A-Z])/.exec(z.nx.toUpperCase());if(m&&/\d/.test(m[1]))cigs.push(m[1])}
  return{st:'ok',f,pg,sig:gSig(z.d),cups:[...new Set(U.match(CUPRX)||[])],cigs,vari:/\bcig\s*:?\s*(?:vari|diversi|multipli|plurimi)\b/i.test(ln),ue:GUE.test(ln)}}
-/* applicabilità dell'Allegato 12 per singola fattura: NA se la fattura leggibile contiene già CUP, CIG e dicitura; altrimenti si cerca la riga che la richiama */
-function gFat(){const D=GJ.S.docs,F=D.filter(d=>gT(d)==='fatt'),A=D.filter(d=>gT(d)==='a12'),Ar=A.filter(gOk),Au=A.length-Ar.length,o=[],w=(c,t)=>o.push(el('div',{class:c},t));
- if(!F.length){$('#gfat').replaceChildren();return}
- w('fh','Pre-controllo delle fatture: elementi rilevati, nessun documento è validato.');
- for(const d of F){const f=d.name.split('/').pop();
-  if(!gOk(d)){w('fh','Fattura — '+f);w('ko','Da verificare: testo non leggibile; completezza della fattura e necessità dell\'Allegato 12 non determinabili.');continue}
-  const x=gFatX(d),full=x.cup.length&&x.cig.length&&x.ue,pg=v=>v.pg?' (pag. '+v.pg+')':'';
-  w('fh','Fattura '+(x.nums.length===1?'n. '+x.nums[0].v:x.nums.length?'n. '+x.nums.map(v=>v.v).join(' / ')+' (numeri diversi)':'senza numero rilevato')+(x.data?' del '+x.data.v:'')+' — '+f);
-  if(full){
-   for(const[lab,vals]of[['CUP',x.cup],['CIG',x.cig]])w(vals.length>1?'ko':'s',lab+': '+(vals.length>1?'più valori nella fattura ('+vals.map(v=>v.v+pg(v)).join(', ')+'): da verificare.':vals[0].v+' nella fattura'+pg(vals[0])+'.'));
-   w('s','Dicitura di finanziamento UE/NextGenerationEU: presente nella fattura'+pg(x.ue)+'.');
-   w('s','Allegato 12: NA — non necessario (CUP, CIG e dicitura presenti nella fattura).');continue}
-  const L=gA12Link(x,Ar),src=L.st==='ok'?' ('+L.f+(L.pg?', pag. '+L.pg:'')+'; '+L.sig+')':'';
-  const why=()=>!Ar.length?(Au?'Allegato 12 senza testo leggibile: integrazione non verificabile':'nessun Allegato 12 caricato'):L.st==='nolink'?'numero o data della fattura non univoci: collegamento all\'Allegato 12 non verificabile':L.st==='none'?'nessun Allegato 12 richiama questa fattura (numero e data)':L.st==='amb'?'collegamento all\'Allegato 12 ambiguo ('+L.n+' righe con numero e data): da verificare':'';
-  const one=(lab,vals,a12,okA)=>{
-   if(vals.length>1)return w('ko',lab+': più valori nella fattura ('+vals.map(v=>v.v+pg(v)).join(', ')+'): da verificare.');
-   if(vals.length){const v=vals[0];if(L.st==='ok'&&a12.length&&!a12.includes(v.v))return w('ko',lab+': '+v.v+' nella fattura'+pg(v)+', '+a12.join(', ')+' nell\'Allegato 12'+src+': discordanti, da verificare.');return w('s',lab+': '+v.v+' nella fattura'+pg(v)+'.')}
-   if(L.st!=='ok')return w('ko',lab+': assente nella fattura; '+why()+'.');
-   const r=okA();if(r.v)return w('s',lab+': Integrato da Allegato 12: '+r.v+src+'.');w('ko',lab+': '+r.why+'.')};
-  one('CUP',x.cup,L.cups||[],()=>L.cups.length===1?{v:L.cups[0]}:{why:'assente nella fattura; '+(L.cups.length?'più CUP nella riga dell\'Allegato 12, non puntuale':'assente anche nella riga dell\'Allegato 12')});
-  one('CIG',x.cig,L.cigs||[],()=>L.cigs.length===1&&!L.vari?{v:L.cigs[0]}:{why:'CIG da verificare: '+(L.vari&&!L.cigs.length?'l\'Allegato 12 indica «CIG vari», non un codice':L.cigs.length>1?'più CIG etichettati nella riga dell\'Allegato 12':'nessun valore dopo l\'etichetta «CIG» nella riga dell\'Allegato 12')+src});
-  if(x.ue)w('s','Dicitura di finanziamento UE/NextGenerationEU: presente nella fattura'+pg(x.ue)+'.');
-  else if(L.st!=='ok')w('ko','Dicitura di finanziamento UE/NextGenerationEU: assente nella fattura; '+why()+'.');
-  else if(L.ue)w('s','Dicitura di finanziamento UE/NextGenerationEU: Integrato da Allegato 12'+src+'.');
-  else w('ko','Dicitura di finanziamento UE/NextGenerationEU: assente nella fattura e nella riga dell\'Allegato 12.');
-  w(L.st==='ok'?'s':'ko','Allegato 12: necessario per '+[!x.cup.length&&'CUP',!x.cig.length&&'CIG',!x.ue&&'dicitura'].filter(Boolean).join(', ')+'; '+(L.st==='ok'?'riga collegata'+src:why())+'.')}
- $('#gfat').replaceChildren(...o)}
+/* applicabilità dell'Allegato 12 per singola fattura: NA se la fattura leggibile contiene già CUP, CIG e dicitura; altrimenti si cerca la riga che la richiama.
+   Sotto ogni fattura: un solo riepilogo e «Dettagli pre-controllo» (chiuso di default) con valori, fonti e motivi */
+function gFatR(d,Ar,Au){const det=[],w=(c,t)=>det.push([c,t]),pg=v=>v.pg?' (pag. '+v.pg+')':'';
+ if(!gOk(d))return{ok:false,sum:'Da verificare: completezza della fattura e necessità dell\'Allegato 12 non determinabili',det};
+ const x=gFatX(d),full=x.cup.length&&x.cig.length&&x.ue,multi=[];
+ w('s','Estremi: '+(x.nums.length===1?'n. '+x.nums[0].v:x.nums.length?'numeri diversi ('+x.nums.map(v=>v.v).join(' / ')+')':'numero non rilevato')+(x.data?' del '+x.data.v:', data non rilevata')+(x.dg?' (blocco «Dati generali»)':'')+'.');
+ const val=(lab,vals)=>{if(vals.length>1){multi.push('più '+lab+' nella fattura');w('ko',lab+': più valori nella fattura ('+vals.map(v=>v.v+pg(v)).join(', ')+'): da verificare.');return false}if(vals.length){w('s',lab+': '+vals[0].v+' nella fattura'+pg(vals[0])+'.');return true}return false};
+ if(full){val('CUP',x.cup);val('CIG',x.cig);w('s','Dicitura di finanziamento UE/NextGenerationEU: presente nella fattura'+pg(x.ue)+'.');
+  return{ok:!multi.length,sum:(multi.length?multi.join(' · '):'CUP, CIG e dicitura UE rilevati')+' · Allegato 12: NA — non necessario',det}}
+ const miss=[!x.cup.length&&'CUP',!x.cig.length&&'CIG',!x.ue&&'dicitura UE'].filter(Boolean);
+ const sum=[miss.length>1?'Non rilevati nella fattura: '+miss.join(', '):miss[0]==='dicitura UE'?'Dicitura UE non rilevata':miss[0]+' non rilevato'];
+ const L=gA12Link(x,Ar),src=L.st==='ok'?L.f+(L.pg?', pag. '+L.pg:'')+'; '+L.sig:'';
+ const why=!Ar.length?(Au?'Allegato 12 senza testo leggibile: integrazione non verificabile':'nessun Allegato 12 caricato: integrazione da richiedere')
+  :L.st==='nolink'?'estremi della fattura non univoci ('+(!x.nums.length?'numero non rilevato':x.nums.length>1?'più numeri':'data non rilevata')+'): abbinamento all\'Allegato 12 non verificabile'
+  :L.st==='none'?'nessuna riga dell\'Allegato 12 richiama numero e data di questa fattura':L.st==='amb'?'abbinamento ambiguo: '+L.n+' righe dell\'Allegato 12 con numero e data, fornitore non decisivo':'';
+ const integ=[],open=[],disc=[];
+ const one=(lab,vals,a12,okA)=>{
+  if(vals.length){if(!val(lab,vals))return;if(L.st==='ok'&&a12.length&&!a12.includes(vals[0].v)){det.pop();disc.push(lab);w('ko',lab+': '+vals[0].v+' nella fattura'+pg(vals[0])+', '+a12.join(', ')+' nell\'Allegato 12: discordanti, da verificare.')}return}
+  if(L.st!=='ok')return w('ko',lab+': non rilevato nella fattura.');
+  const r=okA();if(r.v){integ.push(lab);return w('s',lab+': Integrato da Allegato 12: '+r.v+'.')}open.push(r.s);w('ko',lab+': '+r.why+'.')};
+ one('CUP',x.cup,L.cups||[],()=>L.cups.length===1?{v:L.cups[0]}:{s:'CUP da verificare',why:'non rilevato nella fattura; '+(L.cups.length?'più CUP nella riga dell\'Allegato 12, non puntuale':'assente anche nella riga dell\'Allegato 12')});
+ one('CIG',x.cig,L.cigs||[],()=>L.cigs.length===1&&!L.vari?{v:L.cigs[0]}:{s:'CIG da verificare',why:'CIG da verificare: '+(L.vari&&!L.cigs.length?'l\'Allegato 12 indica «CIG vari», non un codice':L.cigs.length>1?'più CIG etichettati nella riga dell\'Allegato 12':'nessun valore dopo l\'etichetta «CIG» nella riga dell\'Allegato 12')});
+ const U='Dicitura di finanziamento UE/NextGenerationEU: ';
+ if(x.ue)w('s',U+'presente nella fattura'+pg(x.ue)+'.');
+ else if(L.st!=='ok')w('ko',U+'non rilevata nella fattura.');
+ else if(L.ue){integ.push('dicitura UE');w('s',U+'Integrato da Allegato 12.')}
+ else{open.push('dicitura UE assente anche nell\'Allegato 12');w('ko',U+'assente nella fattura e nella riga dell\'Allegato 12.')}
+ sum.push(...multi);
+ if(L.st==='ok'){w('s','Allegato 12 necessario; riga abbinata: '+src+'.');
+  sum.push('Allegato 12 abbinato'+(integ.length?', integrat'+(integ.length>1?'i ':'o ')+integ.join(', '):''),...disc.map(l=>'discordanza '+l+' con l\'Allegato 12'),...open,'firma da verificare')}
+ else{w('ko','Allegato 12 necessario: '+why+'.');
+  sum.push(!Ar.length?(Au?'Allegato 12 presente ma non leggibile, da verificare':'Allegato 12 non caricato'):L.st==='none'?'Allegato 12 presente, nessuna riga abbinata':L.st==='amb'?'Allegato 12 presente, abbinamento ambiguo':'Allegato 12 presente, abbinamento da verificare')}
+ return{ok:L.st==='ok'&&!disc.length&&!open.length&&!multi.length?'nt':false,sum:sum.join(' · '),det}}
+function gFat(){const D=GJ.S.docs,A=D.filter(d=>gT(d)==='a12'),Ar=A.filter(gOk),Au=A.length-Ar.length;
+ for(const d of D){const b=GFX.get(d);if(!b||!b.isConnected)continue;
+  if(gT(d)!=='fatt'||d.state==='lettura'){b.replaceChildren();continue}
+  const r=gFatR(d,Ar,Au),dt=el('details',{title:'Pre-controllo: elementi rilevati, nessun documento è validato',ontoggle:e=>{d.gfOpen=e.target.open}},el('summary',{},'Dettagli pre-controllo'),...r.det.map(([c,t])=>el('div',{class:c},t)));
+  if(d.gfOpen)dt.open=true;
+  b.replaceChildren(el('div',{class:'gsum '+(r.ok==='nt'?'nt':r.ok?'ok':'ko')},r.sum),...(r.det.length?[dt]:[]))}}
 /* fonti del CIG: fatture e mandato imponibile pertinente (quello del mandato principale, se individuato; altrimenti tutti i mandati imponibili leggibili).
    Valori con etichetta esplicita (CIG o «codice identificativo gara», anche su righe consecutive) già estratti da found(); mai mandato IVA, NSO, quietanze o nomi file */
 function gCig(M){const L=GJ.S.docs.filter(gOk),mi=L.filter(d=>gT(d)==='mimp'),m=M.main&&!M.main.manual?M.main.v:'';
