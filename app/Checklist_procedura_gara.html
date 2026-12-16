@@ -91,7 +91,7 @@ body.mg .aonly,body:not(.mg) .gonly{display:none!important}
 <header>
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="m9 13 2 2 4-4"/></svg></div>
   <div><div class="eyebrow">PNRR Missione 6 | Controllo documentale</div><select id="mode" class="mode" autocomplete="off" aria-label="Tipo di checklist"><option value="A" selected>Checklist Attestazioni Rendiconti</option><option value="G">Checklist Giustificativi Spese</option></select><div class="sub">Funziona offline, i documenti non escono dal computer</div></div>
-  <nav class="tabs aonly" id="tabs" role="tablist" aria-label="Procedure per CIG"></nav>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Procedure per CIG"></nav>
 </header>
 <main>
   <div class="col">
@@ -405,7 +405,7 @@ async function ingest(file,pre){
   else if(f==='office'){d.chk='INTEGRAZIONE_RICHIESTA';d.state='errore';d.err=inb+MSG.off+(d.pfmt?' Il documento firmato deve essere un PDF.':'')}
   else vm(inb+MSG.unk)
  }catch(e){d.state='errore';d.err='lettura non riuscita: '+(e.message||e)}
- finally{if(d.state==='pronto'){d.tipo=MODE==='G'?'':classify(d);d.state='letto'}if(MODE==='G'){gRender();gFill()}else{markDups();renderDocs();autoFill()}}
+ finally{if(d.state==='pronto'){d.tipo=MODE==='G'?'':classify(d);d.state='letto'}if(MODE==='G'){gRender();gFill();tabsDraw()}else{markDups();renderDocs();autoFill()}}
 }
 /* lettura dei byte; solo per NotFoundError/NotReadableError (tipici di OneDrive) altri 2 tentativi dopo ~0,5 s e ~1,5 s */
 const accErr=e=>/^Not(Found|Readable)Error$/.test(e&&e.name);
@@ -1644,13 +1644,16 @@ $('#fRef').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
  try{CUS=toRef(await readTable(f),f.name);try{localStorage.setItem('cl-elenco-cup-cig',JSON.stringify(CUS))}catch(x){}idx();identify();st('Elenco caricato: '+Object.keys(CUS.cup).length+' CUP. Resta salvato per le prossime volte.')}
  catch(err){st('Elenco non letto: '+(err.message||err)+'. Serve un Excel o CSV con le colonne CUP e CIG.')}};
 $('#refOff').onclick=()=>{CUS=null;try{localStorage.removeItem('cl-elenco-cup-cig')}catch(x){}idx();identify();st('Riferimento: elenco integrato.')};
-/* ---------- modalità Giustificativi di spesa (prima patch) ----------
+/* ---------- modalità Giustificativi di spesa ----------
    flusso separato dalle attestazioni: file e campi propri (azienda/ente, CUP, CIG, numero di mandato), elenco neutro dei file senza classificazione, nessun export.
-   Riusa acquisizione e lettura del testo esistenti. CUP, CIG e mandato si precompilano solo se il campo non è stato compilato a mano
-   e i documenti con testo leggibile riportano un solo valore; con valori discordanti o nessun valore il campo resta da compilare.
-   Il cambio di modalità è sospeso durante la lettura dei file o la creazione dell'Excel (stesso blocco delle tab). */
+   Una tab per mandato (GT, tab attiva GA, stato attivo GJ): i mandati di più tab possono avere lo stesso CIG o CIG diversi, ma riguardano lo stesso CUP.
+   Riusa acquisizione e lettura del testo esistenti. CUP, CIG e mandato si precompilano, per ogni tab, solo se il campo non è stato compilato a mano
+   e i documenti con testo leggibile della tab riportano un solo valore; con valori discordanti o nessun valore il campo resta da compilare.
+   Tra le tab si segnalano CUP diversi e numeri di mandato ripetuti nei campi indicati (non nei documenti), senza bloccare nulla.
+   Il cambio di modalità o di tab è sospeso durante la lettura dei file o la creazione dell'Excel (stesso blocco delle tab delle attestazioni). */
 let MODE='A';
-const GF=['asst','cup','cig','mand'],GJ={S:{docs:[]},f:{asst:'',cup:'',cig:'',mand:''},man:{},auto:{},st:''};
+const GF=['asst','cup','cig','mand'],gNew=()=>({S:{docs:[]},f:{asst:'',cup:'',cig:'',mand:''},man:{},auto:{},msg:[],st:''}),GT=[gNew()];
+let GA=0,GJ=GT[0];
 /* numero di mandato: solo dopo un'etichetta esplicita «mandato» con indicazione del numero (n., n°, nr., num., numero); mai da fattura, protocollo o quietanza; date escluse */
 const MNUM='(?:NUMERO|NUM\\.?|NR\\.?|N\\s*[.°º]+|N\\b)';
 const MANDRX=new RegExp('(?:\\b'+MNUM+'\\s*(?:DEL\\s+|DI\\s+)?MANDATO\\b(?:\\s+DI\\s+PAGAMENTO\\b)?|\\bMANDATO\\b(?:\\s+DI\\s+PAGAMENTO\\b)?\\s*'+MNUM+')\\s*[:.]?\\s*(\\d(?:[\\d\\/-]*\\d)?)(?!\\d|[.,]\\d)','g');
@@ -1672,7 +1675,7 @@ function gRender(){const l=$('#list'),D=GJ.S.docs;
    else if(d.scan)tags.push(el('span',{class:'tag scan'},'testo non leggibile'));
   }
   return el('div',{class:'f g'},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags)),
-   el('button',{class:'x','aria-label':'Rimuovi '+nm,title:'Rimuovi',onclick:()=>{GJ.S.docs=GJ.S.docs.filter(x=>x!==d);gRender();gFill()}},'✕'))}));
+   el('button',{class:'x','aria-label':'Rimuovi '+nm,title:'Rimuovi',onclick:()=>{GJ.S.docs=GJ.S.docs.filter(x=>x!==d);gRender();gFill();tabsDraw()}},'✕'))}));
  $('#nDoc').textContent=String(D.length)}
 function gVals(){const L=GJ.S.docs.filter(d=>d.state==='letto'&&!d.scan),V={cup:new Set,cig:new Set,mand:new Set};
  for(const d of L){const f=found(d);for(const x of f.cup)V.cup.add(x);for(const x of f.cig)V.cig.add(x);
@@ -1686,13 +1689,32 @@ function gFill(){const{L,V,nt}=gVals(),N={cup:'CUP',cig:'CIG',mand:'Numero di ma
   if(!L.length)continue;
   out.push(a.length===1?['ok',N[k]+' precompilato dai documenti: '+v+'.']:a.length?['ko',N[k]+': valori diversi nei documenti ('+a.join(', ')+'): da compilare.']:['s',N[k]+': non rilevato nei documenti con testo leggibile: da compilare.'])}
  if(nt)out.push(['ko',nt+' file senza testo leggibile (scansioni, immagini, formati non ammessi o errori di lettura): non considerati per la precompilazione.']);
- $('#gver').replaceChildren(...(out.length?out:[['s','CUP, CIG e numero di mandato si precompilano solo se vuoti e solo con un valore univoco letto nei documenti. Puoi sempre correggerli.']]).map(([c,t])=>el('div',{class:c},t)))}
-function gInput(k){GJ.man[k]=$('#'+k).value.trim()!=='';if(!GJ.man[k])GJ.auto[k]=''}
-function gReset(){GJ.S.docs=[];S=GJ.S;GJ.man={};GJ.auto={};for(const k of GF)$('#'+k).value='';gRender();gFill();st('')}
+ GJ.msg=out;gShow()}
+/* valori dei campi di ogni tab (la tab attiva dai campi a schermo); tab senza documenti né campi escluse */
+function gTabVals(){return GT.map((t,i)=>{const f=i===GA?Object.fromEntries(GF.map(k=>[k,$('#'+k).value])):t.f;
+ return{i,cup:up(f.cup||''),cig:up(f.cig||''),mand:(f.mand||'').trim(),used:t.S.docs.length>0||GF.some(k=>(f[k]||'').trim())}}).filter(x=>x.used)}
+function gCross(){const T=gTabVals(),out=[],me=T.find(x=>x.i===GA);
+ const cups=[...new Set(T.map(x=>x.cup).filter(Boolean))];
+ if(cups.length>1)out.push(['ko','CUP diversi tra le tab dei mandati ('+T.filter(x=>x.cup).map(x=>'tab '+(x.i+1)+': '+x.cup).join('; ')+'): tutti i mandati devono riferirsi allo stesso CUP. Il controllo riguarda i campi indicati, non i documenti.']);
+ if(me&&me.mand){const o=T.filter(x=>x.i!==GA&&x.mand===me.mand).map(x=>x.i+1);if(o.length)out.push(['ko','Numero di mandato '+me.mand+' indicato anche nella tab '+o.join(', ')+': ogni tab deve riferirsi a un mandato diverso.'])}
+ return out}
+function gShow(){const out=[...GJ.msg,...gCross()];
+ $('#gver').replaceChildren(...(out.length?out:[['s','CUP, CIG e numero di mandato si precompilano solo se vuoti e solo con un valore univoco letto nei documenti. Puoi sempre correggerli. Usa una tab per ogni mandato: i mandati possono avere lo stesso CIG o CIG diversi, ma lo stesso CUP.']]).map(([c,t])=>el('div',{class:c},t)))}
+function gInput(k){GJ.man[k]=$('#'+k).value.trim()!=='';if(!GJ.man[k])GJ.auto[k]='';gShow();tabsDraw()}
+function gReset(){GJ.S.docs=[];S=GJ.S;GJ.man={};GJ.auto={};GJ.msg=[];for(const k of GF)$('#'+k).value='';gRender();gFill();st('')}
+function gSave(){for(const k of GF)GJ.f[k]=$('#'+k).value;GJ.st=$('#st').textContent}
+function gLoad(i){GJ=GT[GA=i];S=GJ.S;for(const k of GF)$('#'+k).value=GJ.f[k];gRender();gShow();st(GJ.st);tabsDraw()}
+function gTabGo(i){if(i===GA||!GT[i]||tabBusy())return;gSave();gLoad(i)}
+function gTabAdd(){if(tabBusy())return;gSave();GT.push(gNew());gLoad(GT.length-1);$('#mand').focus()}
+function gTabsDraw(){
+ $('#tabs').replaceChildren(...GT.map((t,i)=>{const on=i===GA,f=on?{cig:$('#cig').value,mand:$('#mand').value}:t.f,m=(f.mand||'').trim(),g=up(f.cig||''),n=t.S.docs.length;
+  return el('button',{class:'tab',role:'tab','aria-selected':String(on),onclick:()=>gTabGo(i)},el('span',{class:'ti'},String(i+1)),
+   el('span',{},el('strong',{},m?'Mandato '+m:'Mandato da indicare'),el('small',{},(g?'CIG '+g+' · ':'')+(n?n+' document'+(n===1?'o':'i'):'nessun documento'))))}),
+  el('button',{class:'tabadd',title:'Aggiungi una tab per un altro mandato','aria-label':'Aggiungi una tab per un altro mandato',onclick:gTabAdd},'+'))}
 function modeGo(m){const sel=$('#mode');if(m===MODE)return;
  if(TB){sel.value=MODE;st('Attendi la fine della lettura dei file o della creazione dell\'Excel prima di cambiare modalità.');return}
- if(m==='G'){tabSave();MODE='G';document.body.classList.add('mg');S=GJ.S;for(const k of GF)$('#'+k).value=GJ.f[k];gRender();gFill();st(GJ.st)}
- else{for(const k of GF)GJ.f[k]=$('#'+k).value;GJ.st=$('#st').textContent;MODE='A';document.body.classList.remove('mg');$('#mand').value='';tabLoad(TA)}
+ if(m==='G'){tabSave();MODE='G';document.body.classList.add('mg');$('#tabs').setAttribute('aria-label','Giustificativi per mandato');gLoad(GA)}
+ else{gSave();MODE='A';document.body.classList.remove('mg');$('#tabs').setAttribute('aria-label','Procedure per CIG');$('#mand').value='';tabLoad(TA)}
  sel.value=MODE}
 $('#mode').value='A';$('#mode').onchange=e=>modeGo(e.target.value);
 $('#mand').addEventListener('input',()=>{if(MODE==='G')gInput('mand')});
@@ -1709,7 +1731,7 @@ function tabLoad(i){const t=TABS[TA=i];S=t.S;for(const k in man)delete man[k];Ob
  VER='';$('#ver').replaceChildren(...VER0.map(n=>n.cloneNode(true)));markDups();renderDocs();if(S.docs.length||t.dna||TF.some(k=>t.f[k]))verify();st(t.st);tabsDraw()}
 function tabGo(i){if(i===TA||!TABS[i]||tabBusy())return;tabSave();tabLoad(i)}
 function tabAdd(){if(tabBusy())return;tabSave();TABS.push(tabNew());tabLoad(TABS.length-1);$('#cig').focus()}
-function tabsDraw(){if(MODE==='G')return;
+function tabsDraw(){if(MODE==='G')return gTabsDraw();
  $('#tabs').replaceChildren(...TABS.map((t,i)=>{const on=i===TA,g=up(on?$('#cig').value:t.f.cig),n=(on?S:t.S).docs.filter(d=>!d.dup).length;
   return el('button',{class:'tab',role:'tab','aria-selected':String(on),onclick:()=>tabGo(i)},el('span',{class:'ti'},String(i+1)),
    el('span',{},el('strong',{},g?'CIG '+g:'CIG da indicare'),el('small',{},n?n+' document'+(n===1?'o':'i'):'nessun documento')))}),
