@@ -65,6 +65,7 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
 .dl{min-height:48px;font-size:15px;font-weight:700;border-radius:11px;background:var(--blu);color:#fff;border:0;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 4px 10px rgba(26,90,164,.18)}
 .dl:hover{background:#154c8c}.dl svg{width:20px;height:20px}
 .dl:disabled{background:#a9bcd6;box-shadow:none;cursor:not-allowed}
+.dl.alt{background:#fff;color:var(--blu);border:1px solid #2365aa;box-shadow:none}.dl.alt:hover{background:#f4f8fc}.dl.alt:disabled{background:#fff;color:#a9bcd6;border-color:#cdd9e8}
 .foot{font-size:12px;color:var(--mute)}
 .hide{display:none!important}
 @media(min-width:901px) and (min-height:540px){body{height:100vh}main{min-height:0;grid-template-rows:minmax(0,1fr)}.col{min-height:0}.card{min-height:0}.col>.card:first-child{overflow:auto;flex:1 1 auto}.card.grow{flex:0 0 auto}.card.grow .drop{flex:0 0 auto}.list{min-height:0}}
@@ -119,8 +120,8 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
     <div class="ch"><h2 id="h3p"><span class="num">3</span>Documenti caricati <span id="nDoc" class="tag"></span></h2><button class="sm" id="reset">Svuota</button></div>
     <div class="list" id="list"><div class="empty">Nessun documento caricato</div></div>
     <div class="status" id="st" aria-live="polite"></div>
-    <button class="dl" id="dl" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Scarica la check-list</button>
-    <button id="dlc" title="Un unico prospetto per lo stesso CUP: una colonna di esiti per ogni tab con documenti, nell'ordine delle tab">Scarica checklist cumulativa</button>
+    <button class="dl alt" id="dl" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Scarica la check-list</button>
+    <button class="dl" id="dlc" title="Un unico prospetto per lo stesso CUP: una colonna di esiti per ogni tab con documenti, nell'ordine delle tab">Scarica checklist cumulativa</button>
     <div class="foot">Excel precompilato: presenza dei documenti, CUP e CIG, firme digitali, RUP, titolari effettivi, DNSH. Le verifiche che richiedono una lettura restano vuote con un'indicazione nella colonna Note.</div>
   </section>
 </main>
