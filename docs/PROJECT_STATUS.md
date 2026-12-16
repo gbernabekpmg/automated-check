@@ -1,6 +1,6 @@
 # Stato del progetto automated-check
 
-Ultimo aggiornamento: 2026-12-15. Ultima patch funzionale: allineamento dell'export Excel alla checklist manuale, sul branch `uniform-layout`: `5b37bf0` «Align Excel export with manual checklist layout», `2ae738a` «Match manual checklist outcome styling», `71dbb88` «Render checklist outcomes with Marlett symbols». Ultima patch DNSH: M7d, commit `8332bc7` «Add DNSH per-row comment association». M7c: `ee212bd` «Add DNSH question-answer cell association». M7b: `f5ce14a` «Add structural DNSH checklist table reconstruction». M6b3: `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
+Ultimo aggiornamento: 2026-12-16. Ultima patch funzionale: inventario dei giustificativi, esenzione IVA e identificazione del mandato principale, sul branch `feature/giustificativi-mode` (`db01211`, sezione D-quater). Patch precedente sull'export: allineamento dell'export Excel alla checklist manuale, sul branch `uniform-layout`: `5b37bf0` «Align Excel export with manual checklist layout», `2ae738a` «Match manual checklist outcome styling», `71dbb88` «Render checklist outcomes with Marlett symbols». Ultima patch DNSH: M7d, commit `8332bc7` «Add DNSH per-row comment association». M7c: `ee212bd` «Add DNSH question-answer cell association». M7b: `f5ce14a` «Add structural DNSH checklist table reconstruction». M6b3: `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
 
 Questo documento riassume lo stato operativo. Il codice e la cronologia Git sono la fonte definitiva: prima di ogni modifica verificare branch, HEAD e `git status --short`.
 
@@ -47,6 +47,10 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 | DNSH: associazione interna della cella Commento per riga (M7d, uso interno) | sì (`8332bc7`) | sì | da verificare |
 | DNSH: note CUP/CIG per singolo file di checklist (M6b2) | sì (`1921e4a`) | sì | rinviato (vedi sezione E) |
 | DNSH: dettaglio delle firme per singolo file di checklist (M6b3) | sì (`8c9d5b4`) | sì | non verificato (vedi sezione E) |
+| Interfaccia ridisegnata e tab per CIG nelle Attestazioni (`feature/ui-multi-tab`) | sì (`37c1b7c`) | sì | parziale: prova delle tab in Edge riferita dall'utente, senza esiti puntuali |
+| Export cumulativo per CIG dello stesso CUP | sì (`e28b56c`, `624b0dc`) | sì | da verificare (Edge ed Excel desktop) |
+| Giustificativi: inventario per tipologia, «Esente IVA», mandato principale | sì (`db01211`) | sì (fixture sintetiche) | NON TESTATO (fascicoli reali in Edge) |
+| Modalità Giustificativi separata, con tab per mandato (`feature/giustificativi-mode`) | sì (`9d9a975`, `068245d`, `c537390`) | sì | parziale: schermata dell'utente sul riquadro messaggi (difetto corretto in `068245d`, correzione non ancora provata in Edge) |
 | Export Excel con il layout della checklist manuale ed esiti in Marlett (branch `uniform-layout`) | sì (`5b37bf0`, `2ae738a`, `71dbb88`) | sì | parziale: esempio sintetico aperto in Excel desktop dall'utente con esito positivo; prova in Edge da verificare (vedi sezione E) |
 
 Per «Manuale», i collaudi in Edge documentati sono quelli di M6a e M6b1 (sezione E); per l'export Excel uniforme è documentata solo la prova dell'esempio sintetico in Excel desktop. Le altre voci sono da confermare.
@@ -88,7 +92,36 @@ Branch `uniform-layout`, creato da `009ccf4`. Le modifiche riguardano solo la ra
 | Stile degli esiti | `2ae738a` Match manual checklist outcome styling | Rimossi i riempimenti verdi, rossi e grigi legati agli esiti, anche nella formattazione condizionale, che ora cambia solo il colore del testo. Le celle esito conservano lo sfondo della propria riga o sezione; bordi, allineamenti e colori del testo invariati. Rimossa la riga della legenda sotto la tabella. Riepilogo invariato. |
 | Simboli Marlett | `71dbb88` Render checklist outcomes with Marlett symbols | Solo in esportazione, ✓ e ✗ sono scritti come «b» e «r» in Marlett, come nel modello; le celle esito vuote usano Marlett e un menu con soli b e r. NA e «–» restano in Arial con il menu ✓/✗/NA. Lo stile è scelto in base all'esito, non all'etichetta della riga (vale anche per «Verifica formale»). Formattazione condizionale per b/r, ✓/✗ e NA solo sul colore del testo, senza riempimenti. Non sono stati introdotti nuovi NA. F1–F2, `propose()`, esiti interni, conteggi del riepilogo e logica dei controlli invariati. |
 
+## D-quater. Interfaccia, tab e modalità Giustificativi
+
+Branch `feature/ui-multi-tab` (da `d79f3ed`) e, a seguire, `feature/giustificativi-mode` (da `624b0dc`). Nessuna modifica a `propose()`, classificazione delle attestazioni, DNSH, CUP/CIG, firme, RUP/DEC, titolari effettivi, `REF` o layout del foglio singolo.
+
+| Patch | Commit | Contenuto |
+|---|---|---|
+| Interfaccia e tab per CIG | `37c1b7c` Refresh checklist UI and add per-CIG tabs | Nuova grafica della pagina. Tab per CIG nell'intestazione: ogni tab conserva file, campi, indicazione DNSH manuale e stato; controlli ed export lavorano sulla tab attiva. Cambio o aggiunta di tab bloccati durante la lettura dei file, la creazione dell'Excel e il drag & drop. |
+| Export cumulativo | `e28b56c` Add cumulative checklist export by CIG; `624b0dc` Highlight cumulative checklist download button | Pulsante «Scarica checklist cumulativa»: un foglio per lo stesso CUP con una colonna di esiti per ogni tab con documenti, nell'ordine delle tab, allineata per verifica; note automatiche con il CIG di riferimento; «Integrazioni/Modifiche» a destra. Si ferma con un messaggio se manca un CIG, se un CIG è ripetuto o se i CUP indicati nei campi sono assenti o diversi (controllo sui campi, non sui documenti). Export singolo invariato. Pulsante cumulativo in evidenza (blu), singolo in bianco. |
+| Modalità Giustificativi | `9d9a975` Add separate expense supporting documents mode; `068245d` Remove redundant title, enlarge mode selector and fix verification panel scrolling | Intestazione «PNRR Missione 6 \| Controllo documentale» e menu «Checklist Attestazioni Rendiconti» (predefinita) / «Checklist Giustificativi Spese»; titolo grande rimosso. In Giustificativi: Azienda/ente, CUP, CIG e «Numero di mandato» (testo); niente Oggetto gara, DNSH, export. Elenco dei file senza classificazione. CUP, CIG e mandato precompilati solo se il campo non è manuale e il valore è univoco. File e campi dei due flussi separati; cambio modalità bloccato durante letture ed export. Il riquadro messaggi della sezione 1 non viene più schiacciato (anche in Attestazioni). |
+| Inventario, esenzione IVA, mandato principale | `db01211` Add expense inventory, VAT exemption and mandate extraction | Tipologia proposta per ogni file (15 voci, da «Mandato imponibile» a «Ordine NSO» e «Altro/da verificare») dal titolo e dalla struttura dell'inizio del documento, sempre correggibile a mano; il nome del file è solo un indizio mostrato a parte; un file senza testo resta da verificare, né assente né validato. Inventario per voce (file proposti, non rilevato, non rilevato con file da verificare, NA), senza validazioni. «Esente IVA» per la tab corrente, non selezionata di default: NA su mandato IVA, quietanza IVA, F24, quietanza F24 e split payment, senza togliere i file; togliendola tornano gli stati precedenti. Mandato principale solo dai mandati imponibili (non NSO, mandato IVA o quietanza): numero testuale, anno, data dell'ordinativo, data di invio esplicita, importo da pagare, lordo e ritenuta IVA, con file e pagina; con più candidati scelta manuale, mai sovrascritta; numero predisposto per l'intestazione «N. <numero>», senza export. `readPdf` registra la lunghezza delle pagine, senza cambiare il testo letto. |
+| Tab per mandato | `c537390` Add per-mandate tabs for expense supporting documents | In Giustificativi una tab per mandato, con file, campi e messaggi propri; mandati con lo stesso CIG o con CIG diversi ammessi. Segnalati, senza bloccare, CUP diversi tra le tab e numeri di mandato ripetuti nei campi. |
+
 ## E. Test
+
+### Interfaccia, export cumulativo e Giustificativi (`37c1b7c` → `c537390`)
+
+Test automatici headless con fixture sintetiche; codici sintetici, non presenti in `REF`.
+
+| Prova | Esito |
+|---|---|
+| Regressione delle Attestazioni (letture, classificazione, RUP/DEC, titolari effettivi, DNSH, OneDrive/drag & drop, 227 export) rispetto alla base di ciascun passaggio | nessuna differenza |
+| Export cumulativo: 2 e 3 CIG con esiti diversi, tab vuota, CIG mancante o ripetuto, CUP mancante o diverso, confronto colonna per colonna con l'export singolo | PASS 29/29 |
+| Tab per CIG (18 casi) e drag & drop di cartella con blocco del cambio tab (16 casi) | PASS |
+| Modalità Giustificativi: menu, campi, precompilazione univoca/discordante/illeggibile, campi manuali, separazione e blocco (46 casi); tab per mandato (30 casi); riquadro messaggi a diverse altezze (16 casi) | PASS |
+| Inventario, Esente IVA e mandato principale (`db01211`): 15 tipologie, NSO + mandato imponibile + mandato IVA nello stesso caricamento, due mandati candidati, zero iniziale, importi e date distinti, pagina di origine, scansione non leggibile, correzione manuale, separazione tra tab e modalità (50 casi); test precedenti dei Giustificativi aggiornati alle nuove diciture | PASS |
+| Prova manuale delle tab per CIG in Edge | riferita dall'utente prima di `37c1b7c`, senza esiti puntuali |
+| Schermata dell'utente della modalità Giustificativi | ha mostrato il riquadro messaggi schiacciato; corretto in `068245d` |
+
+NON TESTATO: export cumulativo in Edge ed Excel desktop; modalità Giustificativi, tab per mandato, inventario, Esente IVA e mandato principale con fascicoli reali in Edge (file locali, OneDrive, drag & drop reale); correzione della barra di scorrimento in Edge.
+
 
 ### Export Excel uniforme (`5b37bf0`, `2ae738a`, `71dbb88`)
 
@@ -245,6 +278,8 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 - **M7d, limiti dell'associazione dei commenti:** campi modulo, note fuori tabella, righe a cavallo di pagina e pagine di continuazione senza intestazione non supportati. Il riconoscimento delle istruzioni è conservativo: un'istruzione prestampata senza formula esplicita resta «testo associato» (il PDF non consente di distinguerla da un testo compilato). Nessuna valutazione della sufficienza delle motivazioni; nessuna regola nuova sulle schede pertinenti o sulle risposte che richiedono una motivazione. Il risultato non è usato da M5 né riportato nelle note o nell'Excel.
 - **Export Excel uniforme, scelte manuali:** il font di una cella non cambia dopo una scelta manuale e non sono previste macro. Nelle celle Marlett il menu offre solo b e r, quindi non si può scegliere NA; nelle celle Arial (NA e «–») ✓ e ✗ scelti dal menu restano simboli Unicode.
 - **Export Excel uniforme, altri aspetti:** stampa su più pagine (adattamento alla sola larghezza), mentre `app/LEGGIMI.txt` indica ancora «una pagina A4»; commento del modello manuale non riprodotto; bordi sottili al posto di quelli «hair» del modello. I riferimenti di cella nelle sezioni precedenti (C7, I15, I20, G20, riga 11, prefisso «CUP:» nelle note) descrivono il layout precedente: nel nuovo layout le note sono nella colonna H della riga della verifica e «Verifiche automatiche» è nel riepilogo.
+- **Giustificativi:** nessun export; tipologie riconosciute con diciture tarate solo su fixture sintetiche (mandato e quietanza IVA distinti dagli imponibili solo per indicazioni nelle prime righe); date solo gg/mm/aaaa e importi solo nel formato 1.234,56; inventario senza controllo di completezza né di coerenza con l'esenzione IVA; una scansione classificata a mano non fornisce dati; nessun abbinamento mandato-CIG con più CIG; il numero di mandato si riconosce solo dopo «mandato» o «ordinativo» con indicazione esplicita del numero; i controlli tra tab riguardano i campi, non i documenti; una tab non si può eliminare.
+- **Export cumulativo:** il CUP compare nel riepilogo e non nell'intestazione; colonna Note in più rispetto al modello «Attestazioni Rendiconto».
 - **Checklist in documenti illeggibili:** la gestione di checklist potenzialmente presenti in documenti illeggibili o non classificati è da perfezionare. Va resa incerta l'assenza, come previsto dalla regola della riga 11 in `CLAUDE.md`.
 
 ## G. Backlog
@@ -259,6 +294,8 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 - Export Excel uniforme: decidere l'integrazione di `uniform-layout` in `integrazione-html`; allineare `app/LEGGIMI.txt`, la documentazione utente e il modello `app/Checklist_procedura_pulita.xlsx` al nuovo layout.
 
 ## H. Prossimo passaggio
+
+Branch `feature/giustificativi-mode` pubblicato fino alla fase inventario (`db01211`) e alla relativa documentazione, non integrato. Fase implementata e testata in automatico su fixture sintetiche; collaudo in Edge con fascicoli reali NON TESTATO, insieme a quello delle due modalità, delle tab per mandato e dell'export cumulativo. Nessuna patch successiva avviata.
 
 Il branch `uniform-layout` (fino a `71dbb88` e al commit di documentazione) è pubblicato sul remoto ma non è integrato in `integrazione-html` né in `main`: l'integrazione richiede una decisione separata. Resta da eseguire la prova in Edge dell'export Excel uniforme.
 
