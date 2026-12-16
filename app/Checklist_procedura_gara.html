@@ -5,34 +5,35 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Check-list Procedura di Aggiudicazione</title>
 <style>
-:root{--bg:#eef2f9;--card:#fff;--line:#dbe2ef;--ink:#13213f;--mute:#5d6a86;--blu:#00338d;--blu2:#005eb8;--sky:#0091da;--ok:#0f7b5f;--okb:#e3f4ee;--warn:#9a5b00;--warnb:#fff4dc;--ko:#b42318;--kob:#fde8e6;--field:#f6f8fc}
+:root{--bg:#f5f7fb;--card:#fff;--line:#dce4ed;--ink:#1b2b42;--mute:#69798e;--blu:#1a5aa4;--blu2:#245a98;--sky:#1a5aa4;--ok:#14816c;--okb:#e3f5ef;--warn:#975e07;--warnb:#fff3db;--ko:#bd4651;--kob:#fae7e9;--field:#fcfdff}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:14.5px/1.45 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;display:flex;flex-direction:column}
-header{background:linear-gradient(100deg,var(--blu) 0%,var(--blu2) 70%,var(--sky) 100%);color:#fff;padding:14px max(3vw,18px) 16px;display:flex;align-items:center;gap:14px}
-header .logo{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
-header .logo svg{width:24px;height:24px}
-h1{margin:0;font-size:clamp(20px,2.2vw,26px);font-weight:700;letter-spacing:-.01em;line-height:1.15}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:13px/1.45 "Segoe UI",Arial,sans-serif;display:flex;flex-direction:column}
+header{background:#fff;color:var(--ink);margin:8px 12px 0;padding:9px 16px;border:1px solid var(--line);border-radius:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;box-shadow:0 3px 14px rgba(23,47,82,.035)}
+header .logo{width:34px;height:34px;border-radius:9px;background:#215892;display:grid;place-items:center;flex:none}
+header .logo svg{width:20px;height:20px}
+.eyebrow{font-size:11px;font-weight:650;color:var(--blu2);letter-spacing:.1px;line-height:1.1}
+h1{margin:3px 0 0;font-size:21px;font-weight:760;letter-spacing:-.3px;line-height:1.1;color:#173253}
 h1 q{quotes:"«" "»";font-weight:800}
-.sub{font-size:13px;opacity:.85;margin-top:2px}
-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;padding:16px max(3vw,18px) 18px;align-items:stretch}
+.sub{font-size:11px;color:var(--mute);margin-top:3px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;padding:10px 12px 12px;align-items:stretch}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-.col{display:flex;flex-direction:column;gap:16px;min-height:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgba(19,33,63,.05),0 6px 18px rgba(19,33,63,.05)}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0}
+.card{background:var(--card);border:1px solid #dfe7f1;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 3px 14px rgba(23,47,82,.035)}
 .card.grow{flex:1}
 .ch{display:flex;align-items:center;gap:10px;justify-content:space-between}
-.ch h2{margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:9px}
-.num{width:24px;height:24px;border-radius:50%;background:var(--blu);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center;flex:none}
+.ch h2{margin:0;font-size:14px;font-weight:700;color:#173253;display:flex;align-items:center;gap:9px}
+.num{width:26px;height:26px;border-radius:8px;background:#215892;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;flex:none}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fields .w{grid-column:1/-1}
-label{display:block;font-size:12.5px;color:var(--mute);margin-bottom:3px;font-weight:600}
-input[type=text],select{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:9px;padding:7px 11px;min-height:38px}
-input[type=text]:focus,select:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px rgba(0,145,218,.18);background:#fff}
+label{display:block;font-size:11px;color:#617189;margin-bottom:4px;font-weight:700;letter-spacing:.12px}
+input[type=text],select{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:34px}
+input[type=text]:focus,select:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px rgba(26,90,164,.16);background:#fff}
 button:focus-visible,.drop:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 .chk{display:inline-flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink);cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--blu)}
 .refl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:12.5px;color:var(--mute);padding-top:2px}
-button{font:inherit;font-weight:600;min-height:36px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--blu);cursor:pointer}
-button:hover{background:#f1f5fc;border-color:#c3cee4}
-button.sm{min-height:30px;padding:0 10px;font-size:12.5px}
+button{font:inherit;font-size:12px;font-weight:600;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button:hover{background:#f4f8fc;border-color:#cdd9e8}
+button.sm{min-height:30px;padding:0 10px;font-size:11.5px}
 .ver{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto;font-size:13px;line-height:1.35}
 .ver .ok,.ver .ko{display:flex;gap:8px;align-items:flex-start;padding:6px 9px;border-radius:8px}
 .ver .ok{background:var(--okb);color:#0b5a45}.ver .ko{background:var(--warnb);color:#6b3f00}
@@ -40,14 +41,14 @@ button.sm{min-height:30px;padding:0 10px;font-size:12.5px}
 .ver .ok::before,.ver .ko::before{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;color:#fff;margin-top:1px}
 .ver .ok::before{content:"✓";background:var(--ok)}.ver .ko::before{content:"!";background:#d98a00}
 .ver .s{color:var(--mute);font-size:12.5px}
-.drop{flex:1 1 120px;min-height:120px;border:2px dashed #b9c6e2;border-radius:12px;background:var(--field);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:14px;color:var(--mute);cursor:pointer;transition:border-color .15s,background .15s}
+.drop{flex:1 1 120px;min-height:120px;border:2px dashed #c9d6e6;border-radius:11px;background:var(--field);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:14px;color:var(--mute);cursor:pointer;transition:border-color .15s,background .15s}
 .drop:hover{border-color:var(--sky);background:#f0f7fd}
 .drop.over{border-color:var(--blu);background:#e6f0fb}
 .drop svg{width:32px;height:32px;color:var(--sky)}
 .drop .dt{font-size:14.5px;font-weight:700;color:var(--ink)}
 .drop .dd{font-size:12.5px}
 .drop .row{display:flex;gap:8px;margin-top:4px}
-button.pri{background:var(--blu);color:#fff;border-color:var(--blu)}button.pri:hover{background:#00287a}
+button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4px 10px rgba(26,90,164,.13)}button.pri:hover{background:#154c8c}
 .list{flex:1;overflow:auto;min-height:120px;margin:0 -6px;padding:0 6px}
 .f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) auto;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px solid #edf1f7}
 .f:hover{background:#f8fafd}
@@ -61,20 +62,32 @@ button.pri{background:var(--blu);color:#fff;border-color:var(--blu)}button.pri:h
 .x{width:30px;min-height:30px;padding:0;border-radius:8px;color:var(--mute)}
 .empty{color:var(--mute);font-size:13.5px;padding:26px 0;text-align:center}
 .status{min-height:18px;color:var(--blu2);font-size:13px;font-weight:600}
-.dl{min-height:52px;font-size:16.5px;font-weight:700;border-radius:12px;background:var(--blu);color:#fff;border:0;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 16px rgba(0,51,141,.25)}
-.dl:hover{background:#00287a}.dl svg{width:20px;height:20px}
-.dl:disabled{background:#9fb0d3;box-shadow:none;cursor:not-allowed}
+.dl{min-height:48px;font-size:15px;font-weight:700;border-radius:11px;background:var(--blu);color:#fff;border:0;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 4px 10px rgba(26,90,164,.18)}
+.dl:hover{background:#154c8c}.dl svg{width:20px;height:20px}
+.dl:disabled{background:#a9bcd6;box-shadow:none;cursor:not-allowed}
 .foot{font-size:12px;color:var(--mute)}
 .hide{display:none!important}
 @media(min-width:901px) and (min-height:540px){body{height:100vh}main{min-height:0;grid-template-rows:minmax(0,1fr)}.col{min-height:0}.card{min-height:0}.col>.card:first-child{overflow:auto;flex:1 1 auto}.card.grow{flex:0 0 auto}.card.grow .drop{flex:0 0 auto}.list{min-height:0}}
-@media(max-height:760px){header{padding:10px max(3vw,18px)}.sub{display:none}main{padding-top:12px;gap:12px}.col{gap:12px}.card{padding:12px 14px;gap:8px}.ver{max-height:100px}}
+@media(max-height:760px){header{padding:7px 14px}.sub{display:none}main{padding-top:8px;gap:12px}.col{gap:12px}.card{padding:12px 14px;gap:8px}.ver{max-height:100px}}
+/* tab interne per CIG */
+.tabs{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.tab{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 14px 6px 9px;text-align:left;border:1px solid #dce6f2;border-radius:11px;background:#fff;color:var(--ink);font-weight:400;min-width:170px;max-width:260px}
+.tab .ti{width:28px;height:28px;border-radius:8px;background:#eaf0f8;color:#215892;display:grid;place-items:center;font-size:12px;font-weight:800;flex:none}
+.tab strong{display:block;font-size:12.5px;font-weight:700;color:#17324f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab small{display:block;font-size:10.5px;color:#65788f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab:hover{background:#f4f8fc}
+.tab[aria-selected=true]{background:linear-gradient(#f2f7ff,#e7f0fc);border-color:#7ca7d6;box-shadow:0 6px 16px rgba(41,95,164,.13)}
+.tab[aria-selected=true] .ti{background:#215892;color:#fff}
+.tabadd{min-width:46px;min-height:46px;padding:0 14px;font-size:20px;color:var(--blu);border-style:dashed}
+@media(max-height:760px){.tab,.tabadd{min-height:38px}.tab .ti{width:24px;height:24px}}
 @media(max-height:660px){.drop{flex-basis:96px;min-height:96px;padding:8px}.drop svg{display:none}.foot{display:none}.ver{max-height:78px}}
 </style>
 </head>
 <body>
 <header>
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="m9 13 2 2 4-4"/></svg></div>
-  <div><h1>Check-list <q>Procedura di Aggiudicazione</q></h1><div class="sub">PNRR Missione 6 · verifica documentale · funziona offline, i documenti non escono dal computer</div></div>
+  <div><div class="eyebrow">PNRR Missione 6 · verifica documentale</div><h1>Check-list <q>Procedura di Aggiudicazione</q></h1><div class="sub">Funziona offline, i documenti non escono dal computer</div></div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Procedure per CIG"></nav>
 </header>
 <main>
   <div class="col">
@@ -390,7 +403,7 @@ async function ingest(file,pre){
 /* lettura dei byte; solo per NotFoundError/NotReadableError (tipici di OneDrive) altri 2 tentativi dopo ~0,5 s e ~1,5 s */
 const accErr=e=>/^Not(Found|Readable)Error$/.test(e&&e.name);
 const rdBytes=async f=>{let e;for(const ms of[0,500,1500]){if(ms)await new Promise(r=>setTimeout(r,ms));try{return new Uint8Array(await f.arrayBuffer())}catch(x){e=x||Error('lettura non riuscita');if(!accErr(e))return e}}return e};
-async function addFiles(list){
+async function addFiles(list){TB++;try{
  const fs=[...list].filter(f=>/\.(pdf|p7m|jpe?g|png|tiff?|docx?|xlsx?|odt|ods|rtf)$/i.test(f.name));
  if(!fs.length){st('Nessun PDF, .p7m o immagine tra i file scelti.');return}
  st('Lettura di '+fs.length+' file…');
@@ -401,7 +414,7 @@ async function addFiles(list){
  pre();
  for(let i=0;i<fs.length;i++){if(!P[i])pre();const r=await P[i];P[i]=null;mem-=fs[i].size;pre();await ingest(fs[i],r)}
  st(fs.length+' file letti: controlla il tipo proposto per ogni documento, poi scarica la checklist.');
-}
+}finally{TB--}}
 function walk(entry,out,ko={f:0,d:0}){return new Promise(res=>{
  if(entry.isFile)entry.file(f=>{out.push(f);res()},()=>{ko.f++;res()});
  else if(entry.isDirectory){const r=entry.createReader(),all=[];const next=()=>r.readEntries(async es=>{if(!es.length){for(const e of all)await walk(e,out,ko);res()}else{all.push(...es);next()}},()=>{ko.d++;res()});next()}
@@ -1205,7 +1218,7 @@ function identify(){
    if(!g){const k=cnt(docs.flatMap(d=>found(d).cig));g=k[0]?.[0]||''}
    if(g)$('#cig').value=g}
  }
- fromRef();verify();
+ fromRef();verify();tabsDraw();
 }
 function fromRef(){const R=AR()[up($('#cup').value)];if(!R)return;
  if(!man.asst&&R[0])$('#asst').value=R[0];
@@ -1489,7 +1502,7 @@ async function buildXlsx(groups){
 }
 
 /* ---------- download ---------- */
-$('#dl').onclick=async()=>{
+$('#dl').onclick=async()=>{TB++;try{
  const cup=up($('#cup').value),cig=up($('#cig').value);
  if(!cup){st('Indica il CUP prima di scaricare.');$('#cup').focus();return}
  await dnshPosLoad();
@@ -1498,7 +1511,7 @@ $('#dl').onclick=async()=>{
  verify();const r={asst:$('#asst').value.trim(),cup,tit:AR()[cup]?.[1]||'',linea:AR()[cup]?.[4]||'',rup:rupOf(cup),ver:VER,pda:'',cig,ogg:$('#ogg').value.trim(),vals,notes,data:new Date().toLocaleDateString('it-IT')};
  try{download('Checklist_'+cup+(cig?'_'+cig:'')+'.xlsx',await buildXlsx([[cup,[r]]]));st('Checklist scaricata nella cartella Download.')}
  catch(e){st('Creazione del file non riuscita: '+(e.message||e))}
-};
+}finally{TB--}};
 $('#pickF').onclick=e=>{e.stopPropagation();$('#fF').click()};$('#pickD').onclick=e=>{e.stopPropagation();$('#fD').click()};
 $('#drop').addEventListener('click',()=>$('#fF').click());$('#drop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#fF').click()}});
 $('#fF').onchange=e=>{addFiles(e.target.files);e.target.value=''};$('#fD').onchange=e=>{addFiles(e.target.files);e.target.value=''};
@@ -1510,13 +1523,16 @@ dz.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect=
 dz.addEventListener('dragleave',()=>{if(--dzN<=0)dzOff()});
 for(const t of['dragover','drop'])document.addEventListener(t,e=>{e.preventDefault();if(t==='drop')dzOff()});
 dz.addEventListener('drop',async e=>{e.preventDefault();dzOff();
+ /* tab bloccate dall'inizio dell'enumerazione alla fine del caricamento, anche con cartella vuota o errore */
+ TB++;try{
  /* copia sincrona prima di qualsiasi await: dopo l'evento il DataTransfer viene svuotato */
  const files=[...e.dataTransfer.files],its=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
  const out=[],ko={f:0,d:0};for(const it of its)await walk(it,out,ko);
  /* walk() mantiene il supporto alle cartelle; i file trascinati direttamente non ottenuti da walk() arrivano da dataTransfer.files, senza duplicati */
  const k=f=>f.name+'|'+f.size+'|'+f.lastModified,seen=new Set(out.map(k));for(const f of files)if(!seen.has(k(f))){seen.add(k(f));out.push(f)}
  await addFiles(out);
- if(ko.d||(ko.f&&its.some(x=>x.isDirectory)))st('Una o più cartelle trascinate non sono leggibili dal browser: usa il pulsante «Scegli cartella».'+(out.length?' '+$('#st').textContent:''))});
+ if(ko.d||(ko.f&&its.some(x=>x.isDirectory)))st('Una o più cartelle trascinate non sono leggibili dal browser: usa il pulsante «Scegli cartella».'+(out.length?' '+$('#st').textContent:''))
+ }finally{TB--}});
 $('#reset').onclick=()=>{S={docs:[]};for(const k of['asst','cup','cig','ogg'])$('#'+k).value='';$('#dnshNA').checked=false;for(const k in man)delete man[k];renderDocs();$('#ver').replaceChildren(el('span',{class:'s'},'I campi si compilano da soli leggendo i documenti e l\'elenco di riferimento. Puoi sempre correggerli.'));st('')};
 for(const k of['asst','cup','cig','ogg'])$('#'+k).addEventListener('input',()=>{man[k]=$('#'+k).value.trim()!=='';if(k==='cup'||k==='cig')fromRef();verify()});
 $('#dnshNA').addEventListener('change',()=>verify());
@@ -1554,6 +1570,27 @@ $('#fRef').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
  try{CUS=toRef(await readTable(f),f.name);try{localStorage.setItem('cl-elenco-cup-cig',JSON.stringify(CUS))}catch(x){}idx();identify();st('Elenco caricato: '+Object.keys(CUS.cup).length+' CUP. Resta salvato per le prossime volte.')}
  catch(err){st('Elenco non letto: '+(err.message||err)+'. Serve un Excel o CSV con le colonne CUP e CIG.')}};
 $('#refOff').onclick=()=>{CUS=null;try{localStorage.removeItem('cl-elenco-cup-cig')}catch(x){}idx();identify();st('Riferimento: elenco integrato.')};
+/* ---------- tab interne per CIG ----------
+   ogni tab conserva i propri file, i campi della procedura, l'indicazione DNSH manuale e la riga di stato.
+   Controlli ed export restano quelli esistenti e lavorano solo sulla tab attiva (S, man, campi): nessun raggruppamento automatico.
+   Durante la lettura dei file o la creazione dell'Excel il cambio di tab è sospeso, così file ed esiti non passano a un'altra tab. */
+const TF=['asst','cup','cig','ogg'],TABS=[],VER0=[...$('#ver').childNodes].map(n=>n.cloneNode(true));
+let TA=0,TB=0;
+const tabNew=()=>({S:{docs:[]},man:{},f:{asst:'',cup:'',cig:'',ogg:''},dna:false,st:''});
+const tabBusy=()=>{if(TB)st('Attendi la fine della lettura dei file o della creazione dell\'Excel prima di cambiare tab.');return TB>0};
+function tabSave(){const t=TABS[TA];t.S=S;t.man={...man};for(const k of TF)t.f[k]=$('#'+k).value;t.dna=$('#dnshNA').checked;t.st=$('#st').textContent}
+function tabLoad(i){const t=TABS[TA=i];S=t.S;for(const k in man)delete man[k];Object.assign(man,t.man);for(const k of TF)$('#'+k).value=t.f[k];$('#dnshNA').checked=t.dna;
+ VER='';$('#ver').replaceChildren(...VER0.map(n=>n.cloneNode(true)));markDups();renderDocs();if(S.docs.length||t.dna||TF.some(k=>t.f[k]))verify();st(t.st);tabsDraw()}
+function tabGo(i){if(i===TA||!TABS[i]||tabBusy())return;tabSave();tabLoad(i)}
+function tabAdd(){if(tabBusy())return;tabSave();TABS.push(tabNew());tabLoad(TABS.length-1);$('#cig').focus()}
+function tabsDraw(){
+ $('#tabs').replaceChildren(...TABS.map((t,i)=>{const on=i===TA,g=up(on?$('#cig').value:t.f.cig),n=(on?S:t.S).docs.filter(d=>!d.dup).length;
+  return el('button',{class:'tab',role:'tab','aria-selected':String(on),onclick:()=>tabGo(i)},el('span',{class:'ti'},String(i+1)),
+   el('span',{},el('strong',{},g?'CIG '+g:'CIG da indicare'),el('small',{},n?n+' document'+(n===1?'o':'i'):'nessun documento')))}),
+  el('button',{class:'tabadd',title:'Aggiungi una tab per un altro CIG','aria-label':'Aggiungi una tab per un altro CIG',onclick:tabAdd},'+'))}
+TABS.push(tabNew());
+$('#cig').addEventListener('input',tabsDraw);$('#reset').addEventListener('click',tabsDraw);
+tabsDraw();
 idx();
 renderDocs();
 if(!window.crypto||!crypto.subtle)st('Questo browser non permette la verifica delle firme: usa Chrome o Edge aggiornati.');
