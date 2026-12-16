@@ -68,10 +68,10 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
 .dl.alt{background:#fff;color:var(--blu);border:1px solid #2365aa;box-shadow:none}.dl.alt:hover{background:#f4f8fc}.dl.alt:disabled{background:#fff;color:#a9bcd6;border-color:#cdd9e8}
 .foot{font-size:12px;color:var(--mute)}
 .hide{display:none!important}
-.mode{width:auto;min-height:26px;margin-top:4px;padding:2px 8px;font-size:12px;font-weight:650;color:#173253}
+.mode{width:auto;min-height:36px;margin-top:5px;padding:3px 10px;font-size:17px;font-weight:760;color:#173253}
 body.mg .aonly,body:not(.mg) .gonly{display:none!important}
 .f.g{grid-template-columns:minmax(0,1fr) auto}
-@media(min-width:901px) and (min-height:540px){body{height:100vh}main{min-height:0;grid-template-rows:minmax(0,1fr)}.col{min-height:0}.card{min-height:0}.col>.card:first-child{overflow:auto;flex:1 1 auto}.card.grow{flex:0 0 auto}.card.grow .drop{flex:0 0 auto}.list{min-height:0}}
+@media(min-width:901px) and (min-height:540px){body{height:100vh}main{min-height:0;grid-template-rows:minmax(0,1fr)}.col{min-height:0}.card{min-height:0}.col>.card:first-child{overflow:auto;flex:1 1 auto}.col>.card:first-child>*{flex-shrink:0}.card.grow{flex:0 0 auto}.card.grow .drop{flex:0 0 auto}.list{min-height:0}}
 @media(max-height:760px){header{padding:7px 14px}.sub{display:none}main{padding-top:8px;gap:12px}.col{gap:12px}.card{padding:12px 14px;gap:8px}.ver{max-height:100px}}
 /* tab interne per CIG */
 .tabs{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
@@ -90,7 +90,7 @@ body.mg .aonly,body:not(.mg) .gonly{display:none!important}
 <body>
 <header>
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="m9 13 2 2 4-4"/></svg></div>
-  <div><div class="eyebrow">PNRR Missione 6 | Controllo documentale</div><select id="mode" class="mode" autocomplete="off" aria-label="Tipo di checklist"><option value="A" selected>Checklist Attestazioni Rendiconti</option><option value="G">Checklist Giustificativi Spese</option></select><h1><span class="aonly">Check-list <q>Procedura di Aggiudicazione</q></span><span class="gonly">Checklist Giustificativi Spese</span></h1><div class="sub">Funziona offline, i documenti non escono dal computer</div></div>
+  <div><div class="eyebrow">PNRR Missione 6 | Controllo documentale</div><select id="mode" class="mode" autocomplete="off" aria-label="Tipo di checklist"><option value="A" selected>Checklist Attestazioni Rendiconti</option><option value="G">Checklist Giustificativi Spese</option></select><div class="sub">Funziona offline, i documenti non escono dal computer</div></div>
   <nav class="tabs aonly" id="tabs" role="tablist" aria-label="Procedure per CIG"></nav>
 </header>
 <main>
