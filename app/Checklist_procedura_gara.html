@@ -120,6 +120,7 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
     <div class="list" id="list"><div class="empty">Nessun documento caricato</div></div>
     <div class="status" id="st" aria-live="polite"></div>
     <button class="dl" id="dl" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Scarica la check-list</button>
+    <button id="dlc" title="Un unico prospetto per lo stesso CUP: una colonna di esiti per ogni tab con documenti, nell'ordine delle tab">Scarica checklist cumulativa</button>
     <div class="foot">Excel precompilato: presenza dei documenti, CUP e CIG, firme digitali, RUP, titolari effettivi, DNSH. Le verifiche che richiedono una lettura restano vuote con un'indicazione nella colonna Note.</div>
   </section>
 </main>
@@ -1480,6 +1481,50 @@ function sheetXml(cup,rs){
  const tail=`<conditionalFormatting sqref="${ref}">`+[['b',0],['r',1],['✓',0],['✗',1],['NA',2]].map(([v,d],p)=>`<cfRule type="cellIs" dxfId="${d}" priority="${p+1}" operator="equal"><formula>"${xe(v)}"</formula></cfRule>`).join('')+'</conditionalFormatting>'+`<dataValidations count="${(fM.length?1:0)+(fA.length?1:0)}">${dv(fM,['b','r'])}${dv(fA,ESI)}</dataValidations><printOptions horizontalCentered="1"/>`;
  return cellsXml(C,H,M,W,{paneXY:[4,2],tail,fitH:0});
 }
+/* prospetto cumulativo (riferimento di layout: foglio «Attestazioni Rendiconto» con una colonna di esiti per CIG).
+   Sezioni, etichette, stili e codifica degli esiti come nell'export singolo; esiti allineati per identificativo del controllo (doc.verifica).
+   Colonne: A-E descrittive, una colonna per CIG nell'ordine delle tab, note automatiche con il CIG di riferimento, Integrazioni/Modifiche a destra. */
+function sheetCumXml(cup,rs){
+ const n=rs.length,C={},H={},M=[],put=(a,b,v,s)=>{(C[a]=C[a]||{})[b]={v,s}},span=(a,b,c,d)=>M.push([a,b,c,d]);
+ const F0=6,NC=F0+n,IC=NC+1,LAST=IC,W=[29.4,22.1,35.2,39.2,32.4,...rs.map(()=>19),60,25];
+ const lines=(t,w)=>String(t||'').split('\n').reduce((s,l)=>s+est(l.length,w),0);
+ ['Attestazioni','Format Ministeriale (Presente/Assente)','Firma','Fonte','Verifica sostanziale'].forEach((h,j)=>{put(1,j+1,h,26);put(2,j+1,'',26);span(1,j+1,2,j+1)});
+ rs.forEach((r,j)=>{put(1,F0+j,'CIG: '+r.cig,27);put(2,F0+j,'',27);span(1,F0+j,2,F0+j)});
+ put(1,NC,'Note (pre-controllo automatico, con il CIG di riferimento: segnalazioni tecniche, non richieste di integrazione)',26);put(2,NC,'',26);span(1,NC,2,NC);
+ put(1,IC,'Integrazioni/Modifiche necessarie',28);put(2,IC,'',28);span(1,IC,2,IC);H[1]=30;H[2]=18;
+ let row=3;const first=row,fM=[],fA=[];
+ for(const d of CL.docs){
+  const ks=[...d.ck].sort((a,b)=>(XL_POS[a]||8.5)-(XL_POS[b]||8.5)),s0=row,gold=XL_FILL[d.id]===32;
+  for(const k of ks){const id=d.id+'.'+k,pr=k==='pres',o=gold?2:pr?1:0;
+   put(row,5,XL_LAB[k]||'- '+CL.checks[k],gold?32:pr?34:33);
+   rs.forEach((r,j)=>{const off=k!=='pres'&&['✗','NA'].includes(r.vals[d.id+'.pres']||''),v=off?'–':(r.vals[id]||''),mar=v in XL_MAR;
+    (mar?fM:fA).push(colL(F0+j)+row);put(row,F0+j,mar?XL_MAR[v]:v,v in XL_EST?XL_EST[v]+o:(gold?40:pr?39:38))});
+   const nt=rs.filter(r=>r.notes[id]).map(r=>'CIG '+r.cig+': '+r.notes[id]).join('\n');
+   put(row,NC,nt,gold?47:pr?46:45);put(row,IC,'',gold?44:pr?43:42);
+   H[row]=Math.max(15,12*Math.max(lines(XL_LAB[k]||CL.checks[k],30),lines(nt,64))+4);row++}
+  const e=row-1,dc=XL_FILL[d.id]||29,fon=(d.fon||'').split('\n').filter(Boolean).map(l=>'- '+l).join('\n');
+  [d.n,d.fmt||'',d.fir||'',fon].forEach((v,j)=>{put(s0,j+1,v,dc);for(let q=s0+1;q<=e;q++)put(q,j+1,'',dc);if(e>s0)span(s0,j+1,e,j+1)});
+  const need=12*Math.max(lines(d.n,27),lines(d.fmt,20),lines(d.fir,33),lines(fon,37))+6;let have=0;for(let q=s0;q<=e;q++)have+=H[q];
+  if(have<need)for(let q=s0;q<=e;q++)H[q]+=Math.ceil((need-have)/(e-s0+1));
+ }
+ const end=row-1;row++;
+ /* riepilogo: dati comuni del CUP, poi conteggi e verifiche automatiche di ciascun CIG */
+ const line=(l,v,sl=21,sv=22,w=150)=>{put(row,1,l,sl);put(row,2,v,sv);for(let c=3;c<=LAST;c++)put(row,c,'',sv);span(row,2,row,LAST);H[row]=Math.min(400,Math.max(17,12*lines(v,w)+5));row++};
+ put(row,1,'Riepilogo del controllo cumulativo',26);for(let c=2;c<=LAST;c++)put(row,c,'',26);span(row,1,row,LAST);H[row]=18;row++;
+ const r0=rs[0],un=f=>[...new Set(rs.map(f).filter(Boolean))].join(' / ');
+ line('Azienda',un(r=>r.asst));line('CUP',cup);line('Progetto',r0.tit||'');line('Linea di investimento',r0.linea||'');line('RUP (da elenco)',r0.rup||'');line('Data del controllo',r0.data||'');
+ line('Nota','Prospetto costruito con i CUP e i CIG indicati nelle tab: la coincidenza del CUP tra le tab riguarda i campi, non i documenti. Gli esiti di ogni colonna sono quelli dell\'export della singola tab.',21,23);
+ for(const r of rs){
+  const app=CL.docs.filter(d=>r.vals[d.id+'.pres']!=='NA'),pres=app.filter(d=>r.vals[d.id+'.pres']==='✓').length;
+  const nNo=ITEMS.filter(i=>r.vals[i.id]==='✗').length,nE=ITEMS.filter(i=>!r.vals[i.id]&&r.vals[i.d.id+'.pres']==='✓').length;
+  line('CIG '+r.cig,(r.ogg?'Oggetto gara: '+r.ogg+'\n':'')+`Documenti presenti: ${pres} su ${app.length}   ·   Verifiche non superate (✗): ${nNo}   ·   Verifiche da completare a mano: ${nE}`,21,23);
+  if(r.ver)line('Verifiche automatiche – CIG '+r.cig,String(r.ver).replace(/ · (?=[✓!] )/g,'\n'));
+ }
+ const ref=`F${first}:${colL(F0+n-1)}${end}`;
+ const dv=(cs,l)=>cs.length?`<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${cs.join(' ')}"><formula1>"${xe(l.join(','))}"</formula1></dataValidation>`:'';
+ const tail=`<conditionalFormatting sqref="${ref}">`+[['b',0],['r',1],['✓',0],['✗',1],['NA',2]].map(([v,d],p)=>`<cfRule type="cellIs" dxfId="${d}" priority="${p+1}" operator="equal"><formula>"${xe(v)}"</formula></cfRule>`).join('')+'</conditionalFormatting>'+`<dataValidations count="${(fM.length?1:0)+(fA.length?1:0)}">${dv(fM,['b','r'])}${dv(fA,ESI)}</dataValidations><printOptions horizontalCentered="1"/>`;
+ return cellsXml(C,H,M,W,{paneXY:[4,2],tail,fitH:0});
+}
 function refXml(){
  const C={},H={},M=[],put=(a,b,v,s)=>{(C[a]=C[a]||{})[b]={v,s}};
  put(1,1,'Riferimenti: format ministeriali, firmatari e fonti normative',1);M.push([1,1,1,6]);H[1]=22;
@@ -1488,10 +1533,10 @@ function refXml(){
   H[r]=Math.max(30,12*Math.max(est(d.n.length,40),est((d.fmt||'').length,26),(d.fon||'').split('\n').reduce((s,l)=>s+est(l.length,44),0),d.ck.length)+6)});
  return cellsXml(C,H,M,[5,40,26,28,46,34],{fitH:0});
 }
-async function buildXlsx(groups){
+async function buildXlsx(groups,sx=sheetXml){
  const z=new JSZip(),names=[];
  const nm=s=>{let n=s.replace(/[\\/?*[\]:]/g,'').slice(0,31);let k=1;while(names.includes(n))n=n.slice(0,28)+'_'+(k++);names.push(n);return n};
- for(const[cup,rs]of groups)for(const r of rs){nm(cup+(r.cig?' '+r.cig:''));z.file(`xl/worksheets/sheet${names.length}.xml`,sheetXml(cup,[r]))}
+ for(const[cup,rs]of groups)for(const r of rs){nm(cup+(r.cig?' '+r.cig:''));z.file(`xl/worksheets/sheet${names.length}.xml`,sx(cup,[r]))}
  nm('Riferimenti');z.file(`xl/worksheets/sheet${names.length}.xml`,refXml());
  z.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${names.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`);
  z.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
@@ -1502,16 +1547,39 @@ async function buildXlsx(groups){
 }
 
 /* ---------- download ---------- */
-$('#dl').onclick=async()=>{TB++;try{
+/* esiti, note e intestazione della tab attiva: usato dall'export singolo e, tab per tab, da quello cumulativo */
+async function curRow(){
  const cup=up($('#cup').value),cig=up($('#cig').value);
- if(!cup){st('Indica il CUP prima di scaricare.');$('#cup').focus();return}
  await dnshPosLoad();
  const{P}=propose(),vals={},notes={};
  for(const it of ITEMS){const p=P[it.id];vals[it.id]=p?p.e:'';notes[it.id]=p?p.n:''}
- verify();const r={asst:$('#asst').value.trim(),cup,tit:AR()[cup]?.[1]||'',linea:AR()[cup]?.[4]||'',rup:rupOf(cup),ver:VER,pda:'',cig,ogg:$('#ogg').value.trim(),vals,notes,data:new Date().toLocaleDateString('it-IT')};
+ verify();return{asst:$('#asst').value.trim(),cup,tit:AR()[cup]?.[1]||'',linea:AR()[cup]?.[4]||'',rup:rupOf(cup),ver:VER,pda:'',cig,ogg:$('#ogg').value.trim(),vals,notes,data:new Date().toLocaleDateString('it-IT')};
+}
+$('#dl').onclick=async()=>{TB++;try{
+ const cup=up($('#cup').value),cig=up($('#cig').value);
+ if(!cup){st('Indica il CUP prima di scaricare.');$('#cup').focus();return}
+ const r=await curRow();
  try{download('Checklist_'+cup+(cig?'_'+cig:'')+'.xlsx',await buildXlsx([[cup,[r]]]));st('Checklist scaricata nella cartella Download.')}
  catch(e){st('Creazione del file non riuscita: '+(e.message||e))}
 }finally{TB--}};
+/* export cumulativo: tab con documenti nell'ordine delle tab; controlli sui campi CUP/CIG delle tab (non sui documenti) */
+$('#dlc').onclick=async()=>{if(tabBusy())return;TB++;const o=TA;let msg='';tabSave();
+ try{
+  const inc=TABS.map((t,i)=>({t,i})).filter(x=>x.t.S.docs.length),tl=a=>(a.length>1?'nelle tab ':'nella tab ')+a.map(x=>x.i+1).join(', ');
+  const cg=x=>up(x.t.f.cig),cu=x=>up(x.t.f.cup);
+  if(!inc.length){msg='Checklist cumulativa non creata: nessuna tab contiene documenti.';return}
+  const rd=inc.filter(x=>x.t.S.docs.some(d=>d.state==='lettura'));if(rd.length){msg='Checklist cumulativa non creata: lettura dei documenti ancora in corso '+tl(rd)+'.';return}
+  const nG=inc.filter(x=>!cg(x));if(nG.length){msg='Checklist cumulativa non creata: CIG mancante '+tl(nG)+'. Indica il CIG di ogni tab che contiene documenti.';return}
+  const dG=[...new Set(inc.map(cg))].filter(g=>inc.filter(x=>cg(x)===g).length>1);
+  if(dG.length){msg='Checklist cumulativa non creata: '+dG.map(g=>'CIG '+g+' indicato '+tl(inc.filter(x=>cg(x)===g))).join('; ')+'. Ogni tab deve riferirsi a un CIG diverso.';return}
+  const nC=inc.filter(x=>!cu(x));if(nC.length){msg='Checklist cumulativa non creata: CUP mancante '+tl(nC)+'.';return}
+  const cs=[...new Set(inc.map(cu))];
+  if(cs.length>1){msg='Checklist cumulativa non creata: CUP diversi nei campi delle tab ('+inc.map(x=>'tab '+(x.i+1)+': '+cu(x)).join(', ')+'). Il prospetto cumulativo riguarda un solo CUP; il controllo riguarda i campi CUP indicati, non i documenti.';return}
+  const R=[];for(const x of inc){tabLoad(x.i);R.push(await curRow())}
+  download('Checklist_cumulativa_'+cs[0]+'.xlsx',await buildXlsx([[cs[0],[R]]],(c,[rs])=>sheetCumXml(c,rs)));
+  msg='Checklist cumulativa scaricata: '+R.length+' CIG ('+R.map(r=>r.cig).join(', ')+')'+(inc.length<TABS.length?'; tab senza documenti escluse.':'.');
+ }catch(e){msg='Creazione del file non riuscita: '+(e.message||e)}
+ finally{if(TA!==o)tabLoad(o);TB--;if(msg)st(msg)}};
 $('#pickF').onclick=e=>{e.stopPropagation();$('#fF').click()};$('#pickD').onclick=e=>{e.stopPropagation();$('#fD').click()};
 $('#drop').addEventListener('click',()=>$('#fF').click());$('#drop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#fF').click()}});
 $('#fF').onchange=e=>{addFiles(e.target.files);e.target.value=''};$('#fD').onchange=e=>{addFiles(e.target.files);e.target.value=''};
