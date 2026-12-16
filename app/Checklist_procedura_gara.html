@@ -70,7 +70,12 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
 .hide{display:none!important}
 .mode{width:auto;min-height:36px;margin-top:5px;padding:3px 10px;font-size:17px;font-weight:760;color:#173253}
 body.mg .aonly,body:not(.mg) .gonly{display:none!important}
-.f.g{grid-template-columns:minmax(0,1fr) auto}
+.gex{display:flex;align-items:flex-end;padding-bottom:7px}
+#gmain:empty{display:none}#gmain button{margin:3px 4px 0 0}
+.ginv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 10px;font-size:12px;max-height:190px;overflow:auto;flex-shrink:0}
+.ginv .gih{grid-column:1/-1;color:var(--mute);font-size:11.5px}
+.gi{display:flex;justify-content:space-between;gap:8px;padding:3px 8px;border-radius:7px;background:#f3f6fb}.gi b{font-weight:600;white-space:nowrap}
+.gi.pr b{color:var(--blu2)}.gi.na{background:#eef0f3;color:var(--mute)}.gi.un b{color:var(--warn)}.gi.ab b{color:var(--mute)}
 @media(min-width:901px) and (min-height:540px){body{height:100vh}main{min-height:0;grid-template-rows:minmax(0,1fr)}.col{min-height:0}.card{min-height:0}.col>.card:first-child{overflow:auto;flex:1 1 auto}.col>.card:first-child>*{flex-shrink:0}.card.grow{flex:0 0 auto}.card.grow .drop{flex:0 0 auto}.list{min-height:0}}
 @media(max-height:760px){header{padding:7px 14px}.sub{display:none}main{padding-top:8px;gap:12px}.col{gap:12px}.card{padding:12px 14px;gap:8px}.ver{max-height:100px}}
 /* tab interne per CIG */
@@ -102,11 +107,13 @@ body.mg .aonly,body:not(.mg) .gonly{display:none!important}
         <div><label for="cup">CUP</label><input type="text" id="cup" maxlength="15"></div>
         <div><label for="cig">CIG</label><input type="text" id="cig" maxlength="10"></div>
         <div class="gonly"><label for="mand">Numero di mandato</label><input type="text" id="mand" autocomplete="off"></div>
+        <div class="gonly gex"><label class="chk"><input type="checkbox" id="gesente"> Esente IVA</label></div>
         <div class="w aonly"><label for="ogg">Oggetto gara</label><input type="text" id="ogg"></div>
       </div>
       <label class="chk aonly"><input type="checkbox" id="dnshNA"> DNSH non applicabile (indicazione manuale: usata solo se la dichiarazione DNSH è illeggibile o non interpretabile)</label>
       <div class="refl aonly"><span id="refName"></span><button class="sm" id="refLoad">Carica il tuo elenco CUP/CIG</button><button class="sm hide" id="refOff">Usa l'elenco integrato</button><input type="file" id="fRef" accept=".xlsx,.csv,.txt" class="hide"></div>
       <div class="ver aonly" id="ver"><span class="s">I campi si compilano da soli leggendo i documenti e l'elenco di riferimento (ReGiS <span id="estr"></span>). Puoi sempre correggerli.</span></div>
+      <div class="ver gonly" id="gmain"></div>
       <div class="ver gonly" id="gver"></div>
     </section>
     <section class="card grow" aria-labelledby="h2p">
@@ -123,6 +130,7 @@ body.mg .aonly,body:not(.mg) .gonly{display:none!important}
   </div>
   <section class="card" aria-labelledby="h3p">
     <div class="ch"><h2 id="h3p"><span class="num">3</span>Documenti caricati <span id="nDoc" class="tag"></span></h2><button class="sm" id="reset">Svuota</button></div>
+    <div class="ginv gonly" id="ginv"></div>
     <div class="list" id="list"><div class="empty">Nessun documento caricato</div></div>
     <div class="status" id="st" aria-live="polite"></div>
     <button class="dl alt aonly" id="dl" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Scarica la check-list</button>
@@ -376,7 +384,7 @@ async function readPdf(d,b){
  for(let i=1;i<=pdf.numPages&&tot<300000;i++){const pg=await pdf.getPage(i),tc=await pg.getTextContent();let t=tc.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ');
   try{const an=await pg.getAnnotations();const fv=an.map(a=>a.fieldValue).flat().filter(v=>typeof v==='string'&&v.length>1&&!/^(Off|Yes|On)$/i.test(v));if(fv.length){t+='\n'+fv.join('\n');d.form=true}}catch(e){}
   parts.push(t);tot+=t.length}
- d.text=parts.join('\n');d.head=parts.slice(0,2).join('\n').slice(0,2500);d.scan=d.text.replace(/\s+/g,'').length<30*pdf.numPages;
+ d.pgl=parts.map(t=>t.length);d.text=parts.join('\n');d.head=parts.slice(0,2).join('\n').slice(0,2500);d.scan=d.text.replace(/\s+/g,'').length<30*pdf.numPages;
  try{pdf.destroy()}catch(e){}
 }
 async function ingest(file,pre){
@@ -1645,22 +1653,54 @@ $('#fRef').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
  catch(err){st('Elenco non letto: '+(err.message||err)+'. Serve un Excel o CSV con le colonne CUP e CIG.')}};
 $('#refOff').onclick=()=>{CUS=null;try{localStorage.removeItem('cl-elenco-cup-cig')}catch(x){}idx();identify();st('Riferimento: elenco integrato.')};
 /* ---------- modalità Giustificativi di spesa ----------
-   flusso separato dalle attestazioni: file e campi propri (azienda/ente, CUP, CIG, numero di mandato), elenco neutro dei file senza classificazione, nessun export.
+   flusso separato dalle attestazioni: file e campi propri (azienda/ente, CUP, CIG, numero di mandato, esenzione IVA), nessun export.
    Una tab per mandato (GT, tab attiva GA, stato attivo GJ): i mandati di più tab possono avere lo stesso CIG o CIG diversi, ma riguardano lo stesso CUP.
-   Riusa acquisizione e lettura del testo esistenti. CUP, CIG e mandato si precompilano, per ogni tab, solo se il campo non è stato compilato a mano
-   e i documenti con testo leggibile della tab riportano un solo valore; con valori discordanti o nessun valore il campo resta da compilare.
+   Riusa acquisizione e lettura del testo esistenti. Per ogni file propone una tipologia dal titolo e dalla struttura del testo (il nome del file è solo un indizio
+   mostrato a parte), sempre correggibile a mano; l'inventario indica le tipologie proposte, mai una validazione.
+   Mandato principale: solo dai documenti di tipo «Mandato imponibile» (non da ordine NSO, mandato IVA o quietanza); con più numeri candidati chiede una scelta.
+   CUP e CIG si precompilano dai documenti leggibili della tab, il numero di mandato dal mandato principale; mai sopra un valore inserito a mano.
    Tra le tab si segnalano CUP diversi e numeri di mandato ripetuti nei campi indicati (non nei documenti), senza bloccare nulla.
    Il cambio di modalità o di tab è sospeso durante la lettura dei file o la creazione dell'Excel (stesso blocco delle tab delle attestazioni). */
 let MODE='A';
-const GF=['asst','cup','cig','mand'],gNew=()=>({S:{docs:[]},f:{asst:'',cup:'',cig:'',mand:''},man:{},auto:{},msg:[],st:''}),GT=[gNew()];
+const GF=['asst','cup','cig','mand'],gNew=()=>({S:{docs:[]},f:{asst:'',cup:'',cig:'',mand:''},man:{},auto:{},msg:[],esente:false,main:null,st:''}),GT=[gNew()];
 let GA=0,GJ=GT[0];
-/* numero di mandato: solo dopo un'etichetta esplicita «mandato» con indicazione del numero (n., n°, nr., num., numero); mai da fattura, protocollo o quietanza; date escluse */
-const MNUM='(?:NUMERO|NUM\\.?|NR\\.?|N\\s*[.°º]+|N\\b)';
-const MANDRX=new RegExp('(?:\\b'+MNUM+'\\s*(?:DEL\\s+|DI\\s+)?MANDATO\\b(?:\\s+DI\\s+PAGAMENTO\\b)?|\\bMANDATO\\b(?:\\s+DI\\s+PAGAMENTO\\b)?\\s*'+MNUM+')\\s*[:.]?\\s*(\\d(?:[\\d\\/-]*\\d)?)(?!\\d|[.,]\\d)','g');
-const DATERX=/^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/;
+const GTIPI=[['mimp','Mandato imponibile'],['fatt','Fattura'],['a12','Allegato 12'],['liq','Documentazione di liquidazione'],['durc','DURC'],['ina','Verifica non inadempienza'],['qimp','Quietanza imponibile'],['miva','Mandato IVA'],['qiva','Quietanza IVA di tesoreria'],['f24','Modello F24/F24 EP'],['qf24','Quietanza di versamento F24'],['split','Dichiarazione split payment GEF/SEF'],['rupl','Dichiarazione RUP di liquidazione'],['nso','Ordine NSO'],['','Altro/da verificare']];
+const GTN=Object.fromEntries(GTIPI),GIVA=new Set(['miva','qiva','f24','qf24','split']);
+/* numero di mandato: solo dopo un'etichetta esplicita «mandato» o «ordinativo» con indicazione del numero (n., n°, nr., num., numero); mai da fattura, protocollo o quietanza; date escluse */
+const MNUM='(?:NUMERO|NUM\\.?|NR\\.?|N\\s*[.°º]+|N\\b)',MWD='(?:MANDATO|ORDINATIVO)';
+const MANDRX=new RegExp('(?:\\b'+MNUM+'\\s*(?:DEL\\s+|DI\\s+|DELL\'\\s*)?'+MWD+'\\b(?:\\s+DI\\s+PAGAMENTO\\b)?|\\b'+MWD+'\\b(?:\\s+DI\\s+PAGAMENTO\\b)?\\s*'+MNUM+')\\s*[:.]?\\s*(\\d(?:[\\d\\/-]*\\d)?)(?!\\d|[.,]\\d)','gi');
+const DATERX=/^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/,GDT='(\\d{1,2}[\\/.-]\\d{1,2}[\\/.-]\\d{2,4})',GAM='(?:€|EUR|euro)?\\s*(\\d{1,3}(?:\\.\\d{3})+,\\d{2}|\\d+,\\d{2})';
+const gN=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ');
+/* tipologia dal titolo e dalla struttura: vince il riconoscimento che compare per primo nell'inizio del documento; a parità, l'ordine dell'elenco */
+const GPAT=[
+ ['nso',/\bordine (?:di acquisto )?nso\b|\bnso\b.{0,40}\bordine\b|nodo di smistamento degli ordini/],
+ ['qf24',/quietanza (?:di |del )?(?:versamento )?(?:del )?(?:modello )?f24|ricevuta (?:di |del )?(?:versamento|pagamento) (?:del )?(?:modello )?f24/],
+ ['f24',/\bmodello f24\b|\bf24 ?ep\b|\bf24 enti pubblici\b|\bdelega (?:di pagamento )?(?:irrevocabile )?f24\b/],
+ ['split',/(?:dichiarazione|attestazione).{0,80}(?:split payment|scissione dei pagamenti)|(?:split payment|scissione dei pagamenti).{0,80}\b(?:gef|sef)\b/],
+ ['rupl',/dichiarazione.{0,120}(?:\brup\b|r\.u\.p\.|responsabile unico).{0,120}liquidazion/],
+ ['a12',/\ballegato (?:n\.? ?)?12\b/],
+ ['durc',/documento unico di regolarita contributiva|\bdurc\b/],
+ ['ina',/verifica (?:degli |di )?(?:inadempiment|non inadempienza)|\b48[- ]?bis\b|soggetto non inadempiente/],
+ ['quiet',/\bquietanz/],
+ ['mand',/\b(?:mandato|ordinativo) (?:di pagamento|n\.|n°|nr\.?|numero)|\bn\.? ?(?:mandato|ordinativo)\b/],
+ ['liq',/(?:determin\w*|decreto|atto|provvedimento|disposizione)(?: dirigenziale)? (?:di )?liquidazion/],
+ ['fatt',/fattura elettronica|\bfatturapa\b|tipo(?:logia)? documento\W{0,5}td\d\d|^.{0,200}\bfattura (?:n\.|n°|nr|numero)/]];
+function gClassify(d){
+ if(d.state!=='letto'||d.scan)return'';
+ const h=gN(d.head||(d.text||'').slice(0,2500)).slice(0,1500);let best=null;
+ for(const[t,rx]of GPAT){const m=rx.exec(h);if(m&&(!best||m.index<best[1]))best=[t,m.index]}
+ if(!best)return'';const t=best[0],top=h.slice(0,600);
+ if(t==='quiet')return/\biva\b|split payment|scissione dei pagamenti|\berario\b/.test(top)?'qiva':'qimp';
+ if(t==='mand')return/\bmandato (?:di pagamento )?(?:per )?iva\b|versamento (?:dell'? ?)?iva\b|beneficiario\W{1,5}(?:erario|agenzia delle entrate|tesoreria (?:provinciale )?dello stato)/.test(top)?'miva':'mimp';
+ return t}
+/* indizio dal nome del file: mostrato solo quando il testo non permette di proporre una tipologia */
+const GHINT=[['qf24',/f24.*(quiet|ricevut)|(quiet|ricevut).*f24/],['f24',/f24/],['split',/split/],['nso',/\bnso\b|ordine/],['a12',/all\w*\W?12\b/],['durc',/durc/],['ina',/inadempi|48.?bis/],['rupl',/rup.*liquid|liquid.*rup/],['liq',/liquid/],['miva',/mandat\w*.*iva|iva.*mandat/],['mimp',/mandat|ordinativ/],['qiva',/quiet\w*.*iva/],['qimp',/quiet/],['fatt',/fattur/]];
+const gHint=d=>{const n=gN(d.name.split('/').pop().replace(/\.(pdf|p7m|jpe?g|png|tiff?)$/gi,'').replace(/[_-]+/g,' '));return(GHINT.find(([,rx])=>rx.test(n))||[''])[0]};
+const gT=d=>d.gman?d.gtipo:d.state==='lettura'?'':(d.gp===undefined?(d.gp=gClassify(d)):d.gp);
+const gOk=d=>d.state==='letto'&&!d.scan;
 function gRender(){const l=$('#list'),D=GJ.S.docs;
- if(!D.length){l.replaceChildren(el('div',{class:'empty'},'Nessun documento caricato'));$('#nDoc').textContent='';return}
- l.replaceChildren(...D.map(d=>{const nm=d.name.split('/').pop(),tags=[];
+ if(!D.length){l.replaceChildren(el('div',{class:'empty'},'Nessun documento caricato'));$('#nDoc').textContent='';gInv();return}
+ l.replaceChildren(...D.map(d=>{const nm=d.name.split('/').pop(),tags=[],t=gT(d);
   if(d.state==='lettura')tags.push(el('span',{},'lettura…'));
   else if(d.state==='errore')tags.push(el('span',{class:'tag bad'},d.err));
   else{
@@ -1674,22 +1714,76 @@ function gRender(){const l=$('#list'),D=GJ.S.docs;
    if(d.chk)tags.push(el('span',{class:'tag scan',title:d.chk},d.chkMsg));
    else if(d.scan)tags.push(el('span',{class:'tag scan'},'testo non leggibile'));
   }
-  return el('div',{class:'f g'},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags)),
+  if(d.gman)tags.push(el('span',{class:'tag'},'tipo scelto a mano'));
+  else if(!t&&d.state!=='lettura'){const h=gHint(d);if(h)tags.push(el('span',{class:'tag',title:'Il nome del file è solo un indizio: scegli il tipo se è corretto'},'dal nome del file: '+GTN[h]+'?'))}
+  const sel=el('select',{'aria-label':'Tipo di documento: '+nm,class:t?'':'unk',onchange:e=>{d.gtipo=e.target.value;d.gman=true;gRender();gFill();tabsDraw()}},...GTIPI.map(([v,x])=>{const o=el('option',{value:v},x);if(v===t)o.selected=true;return o}));
+  return el('div',{class:'f'},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags)),sel,
    el('button',{class:'x','aria-label':'Rimuovi '+nm,title:'Rimuovi',onclick:()=>{GJ.S.docs=GJ.S.docs.filter(x=>x!==d);gRender();gFill();tabsDraw()}},'✕'))}));
- $('#nDoc').textContent=String(D.length)}
-function gVals(){const L=GJ.S.docs.filter(d=>d.state==='letto'&&!d.scan),V={cup:new Set,cig:new Set,mand:new Set};
- for(const d of L){const f=found(d);for(const x of f.cup)V.cup.add(x);for(const x of f.cig)V.cig.add(x);
-  for(const m of f.T.matchAll(MANDRX))if(!DATERX.test(m[1]))V.mand.add(m[1])}
- return{L,V,nt:GJ.S.docs.filter(d=>d.state!=='lettura'&&!(d.state==='letto'&&!d.scan)).length}}
+ $('#nDoc').textContent=String(D.length);gInv()}
+/* inventario: tipologie proposte o scelte; nessuna voce è validata. Con «Esente IVA» le voci IVA sono NA, senza togliere i file */
+function gInv(){const D=GJ.S.docs.filter(d=>d.state!=='lettura'),unk=D.filter(d=>!gT(d)).length,rows=[];
+ for(const[id,lab]of GTIPI){if(!id)continue;const F=D.filter(d=>gT(d)===id),nr=F.filter(d=>!gOk(d)).length;let c,t;
+  if(GJ.esente&&GIVA.has(id)){c='na';t='NA · esente IVA'+(F.length?' · '+F.length+' file caricat'+(F.length===1?'o':'i'):'')}
+  else if(F.length){c='pr';t=F.length+' file'+(nr?', di cui '+nr+' senza testo leggibile':'')}
+  else if(unk){c='un';t='non rilevato · '+unk+' file da verificare'}
+  else{c='ab';t='non rilevato'}
+  rows.push(el('div',{class:'gi '+c,'data-t':id},el('span',{},lab),el('b',{},t)))}
+ $('#ginv').replaceChildren(el('div',{class:'gih'},'Inventario proposto: tipologie da confermare, nessuna voce è validata.'+(GJ.esente?' Esente IVA indicato a mano: voci IVA non applicabili; i file caricati restano nell\'elenco.':'')),...(D.length?rows:[]))}
+function gPg(d,i){if(!d.pgl)return null;let o=0;for(let p=0;p<d.pgl.length;p++){o+=d.pgl[p]+1;if(i<o)return p+1}return d.pgl.length}
+const gFirst=(d,rx)=>{const m=new RegExp(rx,'i').exec(d.text||'');return m?{v:m[1]||m[2]||m[3],pg:gPg(d,m.index)}:null};
+/* dati di un mandato imponibile leggibile: numeri, anno, data dell'ordinativo, data di invio esplicita, importo da pagare, lordo e ritenuta IVA (se riconoscibili), con la pagina */
+function gMandX(d){const T=d.text||'',nums=[];
+ for(const m of T.matchAll(MANDRX)){if(DATERX.test(m[1])||nums.some(x=>x.v===m[1]))continue;
+  const after=T.slice(m.index+m[0].length,m.index+m[0].length+40),dt=new RegExp('^\\s*(?:,\\s*)?(?:del|in data|data)\\s*'+GDT,'i').exec(after);
+  const y=/^(?:\d+[\/-](20\d\d)|(20\d\d)[\/-]\d+)$/.exec(m[1]);
+  nums.push({v:m[1],pg:gPg(d,m.index),data:dt?{v:dt[1],pg:gPg(d,m.index)}:null,anno:y?{v:y[1]||y[2],pg:gPg(d,m.index)}:null})}
+ const anno=gFirst(d,'esercizio(?: finanziario)?\\W{0,5}(20\\d\\d)|anno (?:di )?(?:esercizio|competenza|contabile)\\W{0,5}(20\\d\\d)');
+ const data=gFirst(d,'data (?:del |di )?(?:emissione|mandato|ordinativo)\\W{0,5}'+GDT);
+ const invio=gFirst(d,'data (?:di )?(?:invio|trasmissione)(?: (?:alla|in) tesoreria)?\\W{0,5}'+GDT+'|(?:inviato|trasmesso) (?:alla |in )?tesoreria (?:il|in data)\\W{0,5}'+GDT);
+ const imp=gFirst(d,'(?:importo|totale|netto) (?:netto )?(?:da|a) pagare\\W{0,5}'+GAM+'|importo netto\\W{0,5}'+GAM);
+ const lordo=gFirst(d,'(?:importo|totale) lordo\\W{0,5}'+GAM);
+ const rit=gFirst(d,'(?:ritenuta|trattenuta) (?:per )?(?:l\'\\s*)?iva(?: split payment)?\\W{0,5}'+GAM+'|iva (?:in )?split payment\\W{0,5}'+GAM+'|scissione (?:dei )?pagamenti\\W{0,5}'+GAM);
+ return{nums,anno,data,invio,imp,lordo,rit}}
+function gMain(){const D=GJ.S.docs,C=D.filter(d=>gT(d)==='mimp'),cand=[],other=[];
+ for(const d of C.filter(gOk)){const x=gMandX(d);
+  for(const n of x.nums){let c=cand.find(z=>z.v===n.v);if(!c)cand.push(c={v:n.v,src:[],x:{file:d.name.split('/').pop(),pg:n.pg,anno:n.anno||x.anno,data:n.data||x.data,invio:x.invio,imp:x.imp,lordo:x.lordo,rit:x.rit}});c.src.push({f:d.name.split('/').pop(),pg:n.pg})}}
+ for(const d of D.filter(d=>gOk(d)&&gT(d)!=='mimp'))for(const m of(d.text||'').matchAll(MANDRX))if(!DATERX.test(m[1])&&!other.some(o=>o.v===m[1]&&o.f===d.name.split('/').pop()))other.push({v:m[1],f:d.name.split('/').pop(),t:gT(d)});
+ const cur=$('#mand').value.trim(),man=!!GJ.man.mand;
+ const main=man?(cand.find(c=>c.v===cur)||(cur?{v:cur,manual:true}:null)):cand.length===1?cand[0]:null;
+ return{C,cand,other,unr:C.filter(d=>!gOk(d)).length,main}}
 /* un campo compilato a mano non viene mai toccato; un valore precompilato si aggiorna (o si svuota se i valori diventano discordanti) */
-function gFill(){const{L,V,nt}=gVals(),N={cup:'CUP',cig:'CIG',mand:'Numero di mandato'},out=[];
- for(const k of['cup','cig','mand']){const a=[...V[k]];
+function gFill(){const{L,V,nt}=gVals(),N={cup:'CUP',cig:'CIG'},out=[];
+ for(const k of['cup','cig']){const a=[...V[k]];
   if(GJ.man[k]){out.push(['s',N[k]+': inserito a mano, non modificato.']);continue}
   const v=a.length===1?a[0]:'';$('#'+k).value=v;GJ.auto[k]=v;
   if(!L.length)continue;
   out.push(a.length===1?['ok',N[k]+' precompilato dai documenti: '+v+'.']:a.length?['ko',N[k]+': valori diversi nei documenti ('+a.join(', ')+'): da compilare.']:['s',N[k]+': non rilevato nei documenti con testo leggibile: da compilare.'])}
- if(nt)out.push(['ko',nt+' file senza testo leggibile (scansioni, immagini, formati non ammessi o errori di lettura): non considerati per la precompilazione.']);
- GJ.msg=out;gShow()}
+ let M=gMain();
+ if(GJ.man.mand)out.push(['s','Numero di mandato: inserito a mano, non modificato.']);
+ else{const v=M.cand.length===1?M.cand[0].v:'';$('#mand').value=v;GJ.auto.mand=v;M=gMain();
+  if(M.cand.length===1)out.push(['ok','Numero di mandato precompilato dal mandato imponibile: '+v+'.']);
+  else if(M.cand.length>1)out.push(['ko','Numero di mandato: più mandati imponibili candidati ('+M.cand.map(c=>c.v).join(', ')+'): scegli quello principale.']);
+  else if(M.C.length)out.push(['s','Numero di mandato: mandato imponibile presente, numero non riconosciuto: da compilare.']);
+  else if(GJ.S.docs.length)out.push(['s','Numero di mandato: mandato imponibile non rilevato: da compilare.'])}
+ if(nt)out.push(['ko',nt+' file senza testo leggibile (scansioni, immagini, formati non ammessi o errori di lettura): né assenti né verificati, non considerati per la precompilazione.']);
+ GJ.msg=out;GJ.main=M.main?{num:M.main.v,manual:!!M.main.manual,...(M.main.x||{})}:null;gShow();gMainShow(M);gInv()}
+function gVals(){const L=GJ.S.docs.filter(gOk),V={cup:new Set,cig:new Set};
+ for(const d of L){const f=found(d);for(const x of f.cup)V.cup.add(x);for(const x of f.cig)V.cig.add(x)}
+ return{L,V,nt:GJ.S.docs.filter(d=>d.state!=='lettura'&&!gOk(d)).length}}
+function gMainShow(M){M=M||gMain();const o=[],w=(c,...k)=>o.push(el('div',{class:c},...k)),src=x=>x?' ('+(x.pg?'pag. '+x.pg:'pagina non determinata')+')':'';
+ if(!GJ.S.docs.length){$('#gmain').replaceChildren();return}
+ const m=M.main;
+ if(m&&!m.manual){const x=m.x;
+  w('ok','Mandato principale: N. '+m.v+(x.anno?' · anno '+x.anno.v:'')+' — '+x.file+(x.pg?', pag. '+x.pg:''));
+  w('s','Data dell\'ordinativo: '+(x.data?x.data.v+src(x.data):'non riconosciuta')+' · data di invio: '+(x.invio?x.invio.v+src(x.invio):'non indicata esplicitamente'));
+  w('s','Importo da pagare: '+(x.imp?x.imp.v+' €'+src(x.imp):'non riconosciuto')+(x.lordo?' · lordo: '+x.lordo.v+' €'+src(x.lordo):'')+(x.rit?' · ritenuta IVA: '+x.rit.v+' €'+src(x.rit):''));
+  w('s','Intestazione prevista: N. '+m.v)}
+ else if(m)w('s','Mandato principale: N. '+m.v+' inserito a mano (nessun mandato imponibile letto con questo numero). Intestazione prevista: N. '+m.v);
+ if(M.cand.length>1)w('ko','Più mandati imponibili candidati: scegli quello principale. ',...M.cand.map(c=>el('button',{class:'sm',onclick:()=>{$('#mand').value=c.v;GJ.man.mand=true;gFill();tabsDraw()}},'N. '+c.v+' ('+c.src.map(s=>s.f+(s.pg?', pag. '+s.pg:'')).join('; ')+')')));
+ if(M.unr)w('ko',M.unr+' mandat'+(M.unr===1?'o':'i')+' imponibil'+(M.unr===1?'e':'i')+' senza testo leggibile: dati da verificare a mano.');
+ const oth=M.other.filter(x=>!M.cand.some(c=>c.v===x.v));
+ if(oth.length)w('s','Numeri di mandato citati in altri documenti, non usati: '+oth.map(x=>x.v+' ('+(GTN[x.t]||'altro')+', '+x.f+')').join('; ')+'.');
+ $('#gmain').replaceChildren(...o)}
 /* valori dei campi di ogni tab (la tab attiva dai campi a schermo); tab senza documenti né campi escluse */
 function gTabVals(){return GT.map((t,i)=>{const f=i===GA?Object.fromEntries(GF.map(k=>[k,$('#'+k).value])):t.f;
  return{i,cup:up(f.cup||''),cig:up(f.cig||''),mand:(f.mand||'').trim(),used:t.S.docs.length>0||GF.some(k=>(f[k]||'').trim())}}).filter(x=>x.used)}
@@ -1700,10 +1794,10 @@ function gCross(){const T=gTabVals(),out=[],me=T.find(x=>x.i===GA);
  return out}
 function gShow(){const out=[...GJ.msg,...gCross()];
  $('#gver').replaceChildren(...(out.length?out:[['s','CUP, CIG e numero di mandato si precompilano solo se vuoti e solo con un valore univoco letto nei documenti. Puoi sempre correggerli. Usa una tab per ogni mandato: i mandati possono avere lo stesso CIG o CIG diversi, ma lo stesso CUP.']]).map(([c,t])=>el('div',{class:c},t)))}
-function gInput(k){GJ.man[k]=$('#'+k).value.trim()!=='';if(!GJ.man[k])GJ.auto[k]='';gShow();tabsDraw()}
-function gReset(){GJ.S.docs=[];S=GJ.S;GJ.man={};GJ.auto={};GJ.msg=[];for(const k of GF)$('#'+k).value='';gRender();gFill();st('')}
+function gInput(k){GJ.man[k]=$('#'+k).value.trim()!=='';if(!GJ.man[k])GJ.auto[k]='';if(k==='mand'){GJ.main=gMain().main;gMainShow()}gShow();tabsDraw()}
+function gReset(){GJ.S.docs=[];S=GJ.S;GJ.man={};GJ.auto={};GJ.msg=[];GJ.esente=false;GJ.main=null;$('#gesente').checked=false;for(const k of GF)$('#'+k).value='';gRender();gFill();st('')}
 function gSave(){for(const k of GF)GJ.f[k]=$('#'+k).value;GJ.st=$('#st').textContent}
-function gLoad(i){GJ=GT[GA=i];S=GJ.S;for(const k of GF)$('#'+k).value=GJ.f[k];gRender();gShow();st(GJ.st);tabsDraw()}
+function gLoad(i){GJ=GT[GA=i];S=GJ.S;for(const k of GF)$('#'+k).value=GJ.f[k];$('#gesente').checked=GJ.esente;gRender();gShow();gMainShow();st(GJ.st);tabsDraw()}
 function gTabGo(i){if(i===GA||!GT[i]||tabBusy())return;gSave();gLoad(i)}
 function gTabAdd(){if(tabBusy())return;gSave();GT.push(gNew());gLoad(GT.length-1);$('#mand').focus()}
 function gTabsDraw(){
@@ -1718,6 +1812,7 @@ function modeGo(m){const sel=$('#mode');if(m===MODE)return;
  sel.value=MODE}
 $('#mode').value='A';$('#mode').onchange=e=>modeGo(e.target.value);
 $('#mand').addEventListener('input',()=>{if(MODE==='G')gInput('mand')});
+$('#gesente').checked=false;$('#gesente').addEventListener('change',e=>{if(MODE!=='G')return;GJ.esente=e.target.checked;gInv()});
 /* ---------- tab interne per CIG ----------
    ogni tab conserva i propri file, i campi della procedura, l'indicazione DNSH manuale e la riga di stato.
    Controlli ed export restano quelli esistenti e lavorano solo sulla tab attiva (S, man, campi): nessun raggruppamento automatico.
