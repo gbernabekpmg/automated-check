@@ -68,6 +68,9 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
 .dl.alt{background:#fff;color:var(--blu);border:1px solid #2365aa;box-shadow:none}.dl.alt:hover{background:#f4f8fc}.dl.alt:disabled{background:#fff;color:#a9bcd6;border-color:#cdd9e8}
 .foot{font-size:12px;color:var(--mute)}
 .hide{display:none!important}
+.mode{width:auto;min-height:26px;margin-top:4px;padding:2px 8px;font-size:12px;font-weight:650;color:#173253}
+body.mg .aonly,body:not(.mg) .gonly{display:none!important}
+.f.g{grid-template-columns:minmax(0,1fr) auto}
 @media(min-width:901px) and (min-height:540px){body{height:100vh}main{min-height:0;grid-template-rows:minmax(0,1fr)}.col{min-height:0}.card{min-height:0}.col>.card:first-child{overflow:auto;flex:1 1 auto}.card.grow{flex:0 0 auto}.card.grow .drop{flex:0 0 auto}.list{min-height:0}}
 @media(max-height:760px){header{padding:7px 14px}.sub{display:none}main{padding-top:8px;gap:12px}.col{gap:12px}.card{padding:12px 14px;gap:8px}.ver{max-height:100px}}
 /* tab interne per CIG */
@@ -87,8 +90,8 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
 <body>
 <header>
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="m9 13 2 2 4-4"/></svg></div>
-  <div><div class="eyebrow">PNRR Missione 6 · verifica documentale</div><h1>Check-list <q>Procedura di Aggiudicazione</q></h1><div class="sub">Funziona offline, i documenti non escono dal computer</div></div>
-  <nav class="tabs" id="tabs" role="tablist" aria-label="Procedure per CIG"></nav>
+  <div><div class="eyebrow">PNRR Missione 6 | Controllo documentale</div><select id="mode" class="mode" autocomplete="off" aria-label="Tipo di checklist"><option value="A" selected>Checklist Attestazioni Rendiconti</option><option value="G">Checklist Giustificativi Spese</option></select><h1><span class="aonly">Check-list <q>Procedura di Aggiudicazione</q></span><span class="gonly">Checklist Giustificativi Spese</span></h1><div class="sub">Funziona offline, i documenti non escono dal computer</div></div>
+  <nav class="tabs aonly" id="tabs" role="tablist" aria-label="Procedure per CIG"></nav>
 </header>
 <main>
   <div class="col">
@@ -98,11 +101,13 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
         <div class="w"><label for="asst">Azienda / ente</label><input type="text" id="asst"></div>
         <div><label for="cup">CUP</label><input type="text" id="cup" maxlength="15"></div>
         <div><label for="cig">CIG</label><input type="text" id="cig" maxlength="10"></div>
-        <div class="w"><label for="ogg">Oggetto gara</label><input type="text" id="ogg"></div>
+        <div class="gonly"><label for="mand">Numero di mandato</label><input type="text" id="mand" autocomplete="off"></div>
+        <div class="w aonly"><label for="ogg">Oggetto gara</label><input type="text" id="ogg"></div>
       </div>
-      <label class="chk"><input type="checkbox" id="dnshNA"> DNSH non applicabile (indicazione manuale: usata solo se la dichiarazione DNSH è illeggibile o non interpretabile)</label>
-      <div class="refl"><span id="refName"></span><button class="sm" id="refLoad">Carica il tuo elenco CUP/CIG</button><button class="sm hide" id="refOff">Usa l'elenco integrato</button><input type="file" id="fRef" accept=".xlsx,.csv,.txt" class="hide"></div>
-      <div class="ver" id="ver"><span class="s">I campi si compilano da soli leggendo i documenti e l'elenco di riferimento (ReGiS <span id="estr"></span>). Puoi sempre correggerli.</span></div>
+      <label class="chk aonly"><input type="checkbox" id="dnshNA"> DNSH non applicabile (indicazione manuale: usata solo se la dichiarazione DNSH è illeggibile o non interpretabile)</label>
+      <div class="refl aonly"><span id="refName"></span><button class="sm" id="refLoad">Carica il tuo elenco CUP/CIG</button><button class="sm hide" id="refOff">Usa l'elenco integrato</button><input type="file" id="fRef" accept=".xlsx,.csv,.txt" class="hide"></div>
+      <div class="ver aonly" id="ver"><span class="s">I campi si compilano da soli leggendo i documenti e l'elenco di riferimento (ReGiS <span id="estr"></span>). Puoi sempre correggerli.</span></div>
+      <div class="ver gonly" id="gver"></div>
     </section>
     <section class="card grow" aria-labelledby="h2p">
       <div class="ch"><h2 id="h2p"><span class="num">2</span>Documenti</h2></div>
@@ -120,9 +125,9 @@ button.pri{background:var(--blu);color:#fff;border-color:#2365aa;box-shadow:0 4p
     <div class="ch"><h2 id="h3p"><span class="num">3</span>Documenti caricati <span id="nDoc" class="tag"></span></h2><button class="sm" id="reset">Svuota</button></div>
     <div class="list" id="list"><div class="empty">Nessun documento caricato</div></div>
     <div class="status" id="st" aria-live="polite"></div>
-    <button class="dl alt" id="dl" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Scarica la check-list</button>
-    <button class="dl" id="dlc" title="Un unico prospetto per lo stesso CUP: una colonna di esiti per ogni tab con documenti, nell'ordine delle tab">Scarica checklist cumulativa</button>
-    <div class="foot">Excel precompilato: presenza dei documenti, CUP e CIG, firme digitali, RUP, titolari effettivi, DNSH. Le verifiche che richiedono una lettura restano vuote con un'indicazione nella colonna Note.</div>
+    <button class="dl alt aonly" id="dl" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Scarica la check-list</button>
+    <button class="dl aonly" id="dlc" title="Un unico prospetto per lo stesso CUP: una colonna di esiti per ogni tab con documenti, nell'ordine delle tab">Scarica checklist cumulativa</button>
+    <div class="foot aonly">Excel precompilato: presenza dei documenti, CUP e CIG, firme digitali, RUP, titolari effettivi, DNSH. Le verifiche che richiedono una lettura restano vuote con un'indicazione nella colonna Note.</div>
   </section>
 </main>
 
@@ -400,7 +405,7 @@ async function ingest(file,pre){
   else if(f==='office'){d.chk='INTEGRAZIONE_RICHIESTA';d.state='errore';d.err=inb+MSG.off+(d.pfmt?' Il documento firmato deve essere un PDF.':'')}
   else vm(inb+MSG.unk)
  }catch(e){d.state='errore';d.err='lettura non riuscita: '+(e.message||e)}
- finally{if(d.state==='pronto'){d.tipo=classify(d);d.state='letto'}markDups();renderDocs();autoFill()}
+ finally{if(d.state==='pronto'){d.tipo=MODE==='G'?'':classify(d);d.state='letto'}if(MODE==='G'){gRender();gFill()}else{markDups();renderDocs();autoFill()}}
 }
 /* lettura dei byte; solo per NotFoundError/NotReadableError (tipici di OneDrive) altri 2 tentativi dopo ~0,5 s e ~1,5 s */
 const accErr=e=>/^Not(Found|Readable)Error$/.test(e&&e.name);
@@ -415,7 +420,7 @@ async function addFiles(list){TB++;try{
  const pre=()=>{while(j<fs.length&&(mem===0||mem+fs[j].size<=WIN)){mem+=fs[j].size;P[j]=rdBytes(fs[j]);j++}};
  pre();
  for(let i=0;i<fs.length;i++){if(!P[i])pre();const r=await P[i];P[i]=null;mem-=fs[i].size;pre();await ingest(fs[i],r)}
- st(fs.length+' file letti: controlla il tipo proposto per ogni documento, poi scarica la checklist.');
+ st(fs.length+' file letti'+(MODE==='G'?'.':': controlla il tipo proposto per ogni documento, poi scarica la checklist.'));
 }finally{TB--}}
 function walk(entry,out,ko={f:0,d:0}){return new Promise(res=>{
  if(entry.isFile)entry.file(f=>{out.push(f);res()},()=>{ko.f++;res()});
@@ -1299,7 +1304,7 @@ function verify(){
 }
 
 /* ---------- lista documenti ---------- */
-function renderDocs(){
+function renderDocs(){if(MODE==='G')return gRender();
  const l=$('#list');
  if(!S.docs.length){l.replaceChildren(el('div',{class:'empty'},'Nessun documento caricato'));$('#nDoc').textContent='';$('#dl').disabled=true;return}
  l.replaceChildren(...S.docs.map(d=>{
@@ -1602,8 +1607,8 @@ dz.addEventListener('drop',async e=>{e.preventDefault();dzOff();
  await addFiles(out);
  if(ko.d||(ko.f&&its.some(x=>x.isDirectory)))st('Una o più cartelle trascinate non sono leggibili dal browser: usa il pulsante «Scegli cartella».'+(out.length?' '+$('#st').textContent:''))
  }finally{TB--}});
-$('#reset').onclick=()=>{S={docs:[]};for(const k of['asst','cup','cig','ogg'])$('#'+k).value='';$('#dnshNA').checked=false;for(const k in man)delete man[k];renderDocs();$('#ver').replaceChildren(el('span',{class:'s'},'I campi si compilano da soli leggendo i documenti e l\'elenco di riferimento. Puoi sempre correggerli.'));st('')};
-for(const k of['asst','cup','cig','ogg'])$('#'+k).addEventListener('input',()=>{man[k]=$('#'+k).value.trim()!=='';if(k==='cup'||k==='cig')fromRef();verify()});
+$('#reset').onclick=()=>{if(MODE==='G')return gReset();S={docs:[]};for(const k of['asst','cup','cig','ogg'])$('#'+k).value='';$('#dnshNA').checked=false;for(const k in man)delete man[k];renderDocs();$('#ver').replaceChildren(el('span',{class:'s'},'I campi si compilano da soli leggendo i documenti e l\'elenco di riferimento. Puoi sempre correggerli.'));st('')};
+for(const k of['asst','cup','cig','ogg'])$('#'+k).addEventListener('input',()=>{if(MODE==='G')return gInput(k);man[k]=$('#'+k).value.trim()!=='';if(k==='cup'||k==='cig')fromRef();verify()});
 $('#dnshNA').addEventListener('change',()=>verify());
 $('#estr').textContent=REF.estrazione;
 /* ---------- elenco personale CUP/CIG ---------- */
@@ -1639,6 +1644,58 @@ $('#fRef').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
  try{CUS=toRef(await readTable(f),f.name);try{localStorage.setItem('cl-elenco-cup-cig',JSON.stringify(CUS))}catch(x){}idx();identify();st('Elenco caricato: '+Object.keys(CUS.cup).length+' CUP. Resta salvato per le prossime volte.')}
  catch(err){st('Elenco non letto: '+(err.message||err)+'. Serve un Excel o CSV con le colonne CUP e CIG.')}};
 $('#refOff').onclick=()=>{CUS=null;try{localStorage.removeItem('cl-elenco-cup-cig')}catch(x){}idx();identify();st('Riferimento: elenco integrato.')};
+/* ---------- modalità Giustificativi di spesa (prima patch) ----------
+   flusso separato dalle attestazioni: file e campi propri (azienda/ente, CUP, CIG, numero di mandato), elenco neutro dei file senza classificazione, nessun export.
+   Riusa acquisizione e lettura del testo esistenti. CUP, CIG e mandato si precompilano solo se il campo non è stato compilato a mano
+   e i documenti con testo leggibile riportano un solo valore; con valori discordanti o nessun valore il campo resta da compilare.
+   Il cambio di modalità è sospeso durante la lettura dei file o la creazione dell'Excel (stesso blocco delle tab). */
+let MODE='A';
+const GF=['asst','cup','cig','mand'],GJ={S:{docs:[]},f:{asst:'',cup:'',cig:'',mand:''},man:{},auto:{},st:''};
+/* numero di mandato: solo dopo un'etichetta esplicita «mandato» con indicazione del numero (n., n°, nr., num., numero); mai da fattura, protocollo o quietanza; date escluse */
+const MNUM='(?:NUMERO|NUM\\.?|NR\\.?|N\\s*[.°º]+|N\\b)';
+const MANDRX=new RegExp('(?:\\b'+MNUM+'\\s*(?:DEL\\s+|DI\\s+)?MANDATO\\b(?:\\s+DI\\s+PAGAMENTO\\b)?|\\bMANDATO\\b(?:\\s+DI\\s+PAGAMENTO\\b)?\\s*'+MNUM+')\\s*[:.]?\\s*(\\d(?:[\\d\\/-]*\\d)?)(?!\\d|[.,]\\d)','g');
+const DATERX=/^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/;
+function gRender(){const l=$('#list'),D=GJ.S.docs;
+ if(!D.length){l.replaceChildren(el('div',{class:'empty'},'Nessun documento caricato'));$('#nDoc').textContent='';return}
+ l.replaceChildren(...D.map(d=>{const nm=d.name.split('/').pop(),tags=[];
+  if(d.state==='lettura')tags.push(el('span',{},'lettura…'));
+  else if(d.state==='errore')tags.push(el('span',{class:'tag bad'},d.err));
+  else{
+   if(d.pages)tags.push(el('span',{},d.pages+' pag.'));
+   if(d.warn)tags.push(el('span',{class:'tag scan',title:d.warn},'.p7m con contenuto PDF: verificare tipo di firma'));
+   else if(/\.p7m$/i.test(nm))tags.push(el('span',{class:'tag'},'.p7m'));
+   const sg=d.sigs.filter(s=>s.kind!=='Marca temporale');
+   if(sg.some(s=>s.ok===false))tags.push(el('span',{class:'tag bad'},'firma non valida'));
+   else if(sg.length)tags.push(el('span',{class:'tag sig'},sg.length===1?'firmato':sg.length+' firme'));
+   if(d.sigChk)tags.push(el('span',{class:'tag scan',title:d.sigChk},d.sigMsg));
+   if(d.chk)tags.push(el('span',{class:'tag scan',title:d.chk},d.chkMsg));
+   else if(d.scan)tags.push(el('span',{class:'tag scan'},'testo non leggibile'));
+  }
+  return el('div',{class:'f g'},el('div',{},el('div',{class:'n',title:d.name},nm),el('div',{class:'s'},...tags)),
+   el('button',{class:'x','aria-label':'Rimuovi '+nm,title:'Rimuovi',onclick:()=>{GJ.S.docs=GJ.S.docs.filter(x=>x!==d);gRender();gFill()}},'✕'))}));
+ $('#nDoc').textContent=String(D.length)}
+function gVals(){const L=GJ.S.docs.filter(d=>d.state==='letto'&&!d.scan),V={cup:new Set,cig:new Set,mand:new Set};
+ for(const d of L){const f=found(d);for(const x of f.cup)V.cup.add(x);for(const x of f.cig)V.cig.add(x);
+  for(const m of f.T.matchAll(MANDRX))if(!DATERX.test(m[1]))V.mand.add(m[1])}
+ return{L,V,nt:GJ.S.docs.filter(d=>d.state!=='lettura'&&!(d.state==='letto'&&!d.scan)).length}}
+/* un campo compilato a mano non viene mai toccato; un valore precompilato si aggiorna (o si svuota se i valori diventano discordanti) */
+function gFill(){const{L,V,nt}=gVals(),N={cup:'CUP',cig:'CIG',mand:'Numero di mandato'},out=[];
+ for(const k of['cup','cig','mand']){const a=[...V[k]];
+  if(GJ.man[k]){out.push(['s',N[k]+': inserito a mano, non modificato.']);continue}
+  const v=a.length===1?a[0]:'';$('#'+k).value=v;GJ.auto[k]=v;
+  if(!L.length)continue;
+  out.push(a.length===1?['ok',N[k]+' precompilato dai documenti: '+v+'.']:a.length?['ko',N[k]+': valori diversi nei documenti ('+a.join(', ')+'): da compilare.']:['s',N[k]+': non rilevato nei documenti con testo leggibile: da compilare.'])}
+ if(nt)out.push(['ko',nt+' file senza testo leggibile (scansioni, immagini, formati non ammessi o errori di lettura): non considerati per la precompilazione.']);
+ $('#gver').replaceChildren(...(out.length?out:[['s','CUP, CIG e numero di mandato si precompilano solo se vuoti e solo con un valore univoco letto nei documenti. Puoi sempre correggerli.']]).map(([c,t])=>el('div',{class:c},t)))}
+function gInput(k){GJ.man[k]=$('#'+k).value.trim()!=='';if(!GJ.man[k])GJ.auto[k]=''}
+function gReset(){GJ.S.docs=[];S=GJ.S;GJ.man={};GJ.auto={};for(const k of GF)$('#'+k).value='';gRender();gFill();st('')}
+function modeGo(m){const sel=$('#mode');if(m===MODE)return;
+ if(TB){sel.value=MODE;st('Attendi la fine della lettura dei file o della creazione dell\'Excel prima di cambiare modalità.');return}
+ if(m==='G'){tabSave();MODE='G';document.body.classList.add('mg');S=GJ.S;for(const k of GF)$('#'+k).value=GJ.f[k];gRender();gFill();st(GJ.st)}
+ else{for(const k of GF)GJ.f[k]=$('#'+k).value;GJ.st=$('#st').textContent;MODE='A';document.body.classList.remove('mg');$('#mand').value='';tabLoad(TA)}
+ sel.value=MODE}
+$('#mode').value='A';$('#mode').onchange=e=>modeGo(e.target.value);
+$('#mand').addEventListener('input',()=>{if(MODE==='G')gInput('mand')});
 /* ---------- tab interne per CIG ----------
    ogni tab conserva i propri file, i campi della procedura, l'indicazione DNSH manuale e la riga di stato.
    Controlli ed export restano quelli esistenti e lavorano solo sulla tab attiva (S, man, campi): nessun raggruppamento automatico.
@@ -1652,7 +1709,7 @@ function tabLoad(i){const t=TABS[TA=i];S=t.S;for(const k in man)delete man[k];Ob
  VER='';$('#ver').replaceChildren(...VER0.map(n=>n.cloneNode(true)));markDups();renderDocs();if(S.docs.length||t.dna||TF.some(k=>t.f[k]))verify();st(t.st);tabsDraw()}
 function tabGo(i){if(i===TA||!TABS[i]||tabBusy())return;tabSave();tabLoad(i)}
 function tabAdd(){if(tabBusy())return;tabSave();TABS.push(tabNew());tabLoad(TABS.length-1);$('#cig').focus()}
-function tabsDraw(){
+function tabsDraw(){if(MODE==='G')return;
  $('#tabs').replaceChildren(...TABS.map((t,i)=>{const on=i===TA,g=up(on?$('#cig').value:t.f.cig),n=(on?S:t.S).docs.filter(d=>!d.dup).length;
   return el('button',{class:'tab',role:'tab','aria-selected':String(on),onclick:()=>tabGo(i)},el('span',{class:'ti'},String(i+1)),
    el('span',{},el('strong',{},g?'CIG '+g:'CIG da indicare'),el('small',{},n?n+' document'+(n===1?'o':'i'):'nessun documento')))}),
