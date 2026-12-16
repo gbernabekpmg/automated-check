@@ -1668,7 +1668,7 @@ const GTIPI=[['mimp','Mandato imponibile'],['fatt','Fattura'],['a12','Allegato 1
 const GTN=Object.fromEntries(GTIPI),GIVA=new Set(['miva','qiva','f24','qf24','split']);
 /* numero di mandato: solo dopo un'etichetta esplicita «mandato» o «ordinativo» con indicazione del numero (n., n°, nr., num., numero); mai da fattura, protocollo o quietanza; date escluse */
 const MNUM='(?:NUMERO|NUM\\.?|NR\\.?|N\\s*[.°º]+|N\\b)',MWD='(?:MANDATO|ORDINATIVO)';
-const MANDRX=new RegExp('(?:\\b'+MNUM+'\\s*(?:DEL\\s+|DI\\s+|DELL\'\\s*)?'+MWD+'\\b(?:\\s+DI\\s+PAGAMENTO\\b)?|\\b'+MWD+'\\b(?:\\s+DI\\s+PAGAMENTO\\b)?\\s*'+MNUM+')\\s*[:.]?\\s*(\\d(?:[\\d\\/-]*\\d)?)(?!\\d|[.,]\\d)','gi');
+const MANDRX=new RegExp('(?:\\b'+MNUM+'\\s*(?:DEL\\s+|DI\\s+|DELL\'\\s*)?'+MWD+'\\b(?:\\s+DI\\s+PAGAMENTO\\b)?|\\b'+MWD+'\\b(?:\\s+DI\\s+PAGAMENTO\\b(?:\\s+(?=[A-Z]*\\d)[A-Z0-9]{2,12})?)?\\s*'+MNUM+')\\s*[:.]?\\s*(\\d(?:[\\d\\/-]*\\d)?)(?!\\d|[.,]\\d)','gi');
 const DATERX=/^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/,GDT='(\\d{1,2}[\\/.-]\\d{1,2}[\\/.-]\\d{2,4})',GAM='(?:€|EUR|euro)?\\s*(\\d{1,3}(?:\\.\\d{3})+,\\d{2}|\\d+,\\d{2})';
 const gN=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ');
 /* tipologia dal titolo e dalla struttura: vince il riconoscimento che compare per primo nell'inizio del documento; a parità, l'ordine dell'elenco */
@@ -1752,24 +1752,39 @@ function gMain(){const D=GJ.S.docs,C=D.filter(d=>gT(d)==='mimp'),cand=[],other=[
  const main=man?(cand.find(c=>c.v===cur)||(cur?{v:cur,manual:true}:null)):cand.length===1?cand[0]:null;
  return{C,cand,other,unr:C.filter(d=>!gOk(d)).length,main}}
 /* un campo compilato a mano non viene mai toccato; un valore precompilato si aggiorna (o si svuota se i valori diventano discordanti) */
-function gFill(){const{L,V,nt}=gVals(),N={cup:'CUP',cig:'CIG'},out=[];
- for(const k of['cup','cig']){const a=[...V[k]];
-  if(GJ.man[k]){out.push(['s',N[k]+': inserito a mano, non modificato.']);continue}
-  const v=a.length===1?a[0]:'';$('#'+k).value=v;GJ.auto[k]=v;
-  if(!L.length)continue;
-  out.push(a.length===1?['ok',N[k]+' precompilato dai documenti: '+v+'.']:a.length?['ko',N[k]+': valori diversi nei documenti ('+a.join(', ')+'): da compilare.']:['s',N[k]+': non rilevato nei documenti con testo leggibile: da compilare.'])}
+function gFill(){const{L,V,nt}=gVals(),out=[],mo=[],co=[];
+ if(GJ.man.cup)out.push(['s','CUP: inserito a mano, non modificato.']);
+ else{const a=[...V.cup],v=a.length===1?a[0]:'';$('#cup').value=v;GJ.auto.cup=v;
+  if(L.length)out.push(a.length===1?['ok','CUP precompilato dai documenti: '+v+'.']:a.length?['ko','CUP: valori diversi nei documenti ('+a.join(', ')+'): da compilare.']:['s','CUP: non rilevato nei documenti con testo leggibile: da compilare.'])}
  let M=gMain();
- if(GJ.man.mand)out.push(['s','Numero di mandato: inserito a mano, non modificato.']);
+ if(GJ.man.mand)mo.push(['s','Numero di mandato: inserito a mano, non modificato.']);
  else{const v=M.cand.length===1?M.cand[0].v:'';$('#mand').value=v;GJ.auto.mand=v;M=gMain();
-  if(M.cand.length===1)out.push(['ok','Numero di mandato precompilato dal mandato imponibile: '+v+'.']);
-  else if(M.cand.length>1)out.push(['ko','Numero di mandato: più mandati imponibili candidati ('+M.cand.map(c=>c.v).join(', ')+'): scegli quello principale.']);
-  else if(M.C.length)out.push(['s','Numero di mandato: mandato imponibile presente, numero non riconosciuto: da compilare.']);
-  else if(GJ.S.docs.length)out.push(['s','Numero di mandato: mandato imponibile non rilevato: da compilare.'])}
+  if(M.cand.length===1)mo.push(['ok','Numero di mandato precompilato dal mandato imponibile: '+v+'.']);
+  else if(M.cand.length>1)mo.push(['ko','Numero di mandato: più mandati imponibili candidati ('+M.cand.map(c=>c.v).join(', ')+'): scegli quello principale.']);
+  else if(M.C.length)mo.push(['s','Numero di mandato: mandato imponibile presente, numero non riconosciuto: da compilare.']);
+  else if(GJ.S.docs.length)mo.push(['s','Numero di mandato: mandato imponibile non rilevato: da compilare.'])}
+ /* CIG: solo valori con etichetta esplicita nelle fatture o nel mandato imponibile pertinente; più valori documentati restano da scegliere, con la fonte */
+ const C=gCig(M),sl=x=>x.v+' — '+x.src.map(z=>(GTN[z.t]||'altro').toLowerCase()+' '+z.f).join(', ');
+ if(GJ.man.cig)co.push(['s','CIG: inserito a mano, non modificato.']);
+ else{const v=C.vals.length===1?C.vals[0].v:'';$('#cig').value=v;GJ.auto.cig=v;
+  if(C.vals.length===1)co.push(['ok','CIG precompilato: '+sl(C.vals[0])+'.']);
+  else if(C.vals.length>1)co.push(['ko','CIG: più valori documentati ('+C.vals.map(sl).join('; ')+'): da compilare, nessuno è scelto in automatico.']);
+  else if(L.length)co.push(['s','CIG: nessun valore con etichetta esplicita nella fattura o nel mandato imponibile: da compilare.'])}
+ if(C.other.length)co.push(['s','CIG citati in altri documenti, non usati: '+C.other.map(x=>x.v+' ('+(GTN[x.t]||'altro')+', '+x.f+')').join('; ')+'.']);
+ out.push(...co,...mo);
  if(nt)out.push(['ko',nt+' file senza testo leggibile (scansioni, immagini, formati non ammessi o errori di lettura): né assenti né verificati, non considerati per la precompilazione.']);
  GJ.msg=out;GJ.main=M.main?{num:M.main.v,manual:!!M.main.manual,...(M.main.x||{})}:null;gShow();gMainShow(M);gInv()}
-function gVals(){const L=GJ.S.docs.filter(gOk),V={cup:new Set,cig:new Set};
- for(const d of L){const f=found(d);for(const x of f.cup)V.cup.add(x);for(const x of f.cig)V.cig.add(x)}
+function gVals(){const L=GJ.S.docs.filter(gOk),V={cup:new Set};
+ for(const d of L){const f=found(d);for(const x of f.cup)V.cup.add(x)}
  return{L,V,nt:GJ.S.docs.filter(d=>d.state!=='lettura'&&!gOk(d)).length}}
+/* fonti del CIG: fatture e mandato imponibile pertinente (quello del mandato principale, se individuato; altrimenti tutti i mandati imponibili leggibili).
+   Valori con etichetta esplicita (CIG o «codice identificativo gara», anche su righe consecutive) già estratti da found(); mai mandato IVA, NSO, quietanze o nomi file */
+function gCig(M){const L=GJ.S.docs.filter(gOk),mi=L.filter(d=>gT(d)==='mimp'),m=M.main&&!M.main.manual?M.main.v:'';
+ const pm=m?mi.filter(d=>gMandX(d).nums.some(n=>n.v===m)):mi,src=new Set([...L.filter(d=>gT(d)==='fatt'),...pm]),vals=[],other=[];
+ for(const d of L){const f=d.name.split('/').pop(),t=gT(d);
+  for(const v of found(d).cig){if(src.has(d)){let x=vals.find(z=>z.v===v);if(!x)vals.push(x={v,src:[]});if(!x.src.some(z=>z.f===f))x.src.push({f,t})}
+   else if(!other.some(z=>z.v===v&&z.f===f))other.push({v,f,t})}}
+ return{vals,other:other.filter(o=>!vals.some(v=>v.v===o.v))}}
 function gMainShow(M){M=M||gMain();const o=[],w=(c,...k)=>o.push(el('div',{class:c},...k)),src=x=>x?' ('+(x.pg?'pag. '+x.pg:'pagina non determinata')+')':'';
  if(!GJ.S.docs.length){$('#gmain').replaceChildren();return}
  const m=M.main;
