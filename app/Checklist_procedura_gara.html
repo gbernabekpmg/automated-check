@@ -468,13 +468,29 @@ function classify(d){
 function byText(d){
  const n=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').toLowerCase();
  const h=n(d.head).slice(0,900),t=n((d.text||d.head||'').slice(0,8000));
- const cf=/conflitt\w* (?:di|d') ?interess/.test(h);
+ /* Dichiarazione sul rispetto degli obblighi PNRR: titolo nelle prime righe. Forte con «ai fini della rendicontazione» o «attestazione dei controlli effettuati»;
+    debole con il solo «rispetto degli obblighi PNRR». I conflitti di interessi citati tra gli obblighi non la rendono una dichiarazione di conflitti;
+    con anche un titolo esplicito di assenza di conflitti: forte → scelta manuale, debole → prevale la dichiarazione di conflitti */
+ const obbS=/^.{0,500}?\b(?:dichiarazione|attestazione)\b[^.]{0,60}?\bobblighi (?:del |previsti dal )?pnrr\b[^.]{0,20}?\bai fini della rendicontazione/.test(h)||/\bda allegare al rendiconto di progetto quale attestazione dei controlli/.test(h);
+ const obbW=obbS||/^.{0,400}?\b(?:dichiarazione|attestazione)\b[^.]{0,50}?\b(?:rispetto|osservanza) degli obblighi (?:del |previsti dal )?pnrr\b/.test(h);
+ const coiT=/^.{0,400}?\b(?:dichiarazione|attestazione|autodichiarazione)\b[^.]{0,40}?\b(?:assenza|insussistenza)\b[^.]{0,30}?conflitt\w* (?:di|d') ?interess/.test(h)||/\bdichiara\b[^.]{0,120}?\bdi non (?:trovarsi|versare|essere)\b[^.]{0,60}?conflitt\w* (?:di|d') ?interess/.test(h);
+ if(obbS&&coiT)return'';
+ /* riconoscimento secondario, se il titolo manca o non è estratto: tutte le condizioni insieme.
+    Intestazione (testo prima di «il/la sottoscritto/a») senza titoli o temi di altre voci; dichiarante che «dichiara», seguito subito da un elenco numerato
+    di più dichiarazioni in prima persona («di aver/avere/assicurare/garantire …»); finalità di rendicontazione; punti che riguardano temi di più voci della checklist.
+    Un'attestazione su un solo tema, un documento senza dichiarante o una dichiarazione di conflitti non ricadono qui */
+ const iS=t.search(/\b(?:il|la)(?: ?\/ ?(?:il|la))? sottoscritt[oa]\b/),hd=iS<0?'':t.slice(0,iS),iD=iS<0?-1:(x=>x<0?-1:iS+x)(t.slice(iS).search(/\bdichiara\b/)),body=iD<0?'':t.slice(iD);
+ const TEMI=[/regolarita amministrativo ?-? ?contabil/,/titolar\w* effettiv/,/conflitt\w* (?:di|d') ?interess/,/doppio finanziament|addizionalita/,/condizionalita/,/ulteriori requisiti/,/\bdnsh\b|danno significativo/,/principi trasversali/];
+ const obbC=iD>=0&&!/regolarita amministrativ|doppio finanziament|condizionalita|ulteriori requisiti|principi trasversali|dnsh|danno significativo|titolar\w* effettiv|conflitt\w* (?:di|d') ?interess|check ?list|aggiudicazion|visur/.test(hd)
+  &&/^.{0,160}?\b1 ?[.)] ?di (?:aver|avere|assicurare|garantire)\b/.test(body)&&(body.match(/(?:^|\s)\d{1,2} ?[.)] ?di (?:aver|avere|assicurare|garantire)\b/g)||[]).length>1&&/rendicontazion|rendiconto/.test(body)&&TEMI.filter(r=>r.test(body)).length>1;
+ const obb=(obbW||obbC)&&!coiT;
+ const cf=!obb&&/conflitt\w* (?:di|d') ?interess/.test(h);
  const crit=[/criterio dell' ?assetto proprietario/,/criterio del controllo/,/criterio residuale/].filter(r=>r.test(t)).length;
  const tes=/comunicazione del dato sulla titolarita effettiva/.test(h)||(/dichiarazione (?:del )?titolare effettivo|titolarita effettiva/.test(h)&&crit>=2);
  const te=cf&&/conflitt\w* (?:di|d') ?interess\w* del (?:titolare effettivo|rappresentante legale|legale rappresentante)|titolare effettivo ?\/ ?(?:rappresentante|legale rappresentante)/.test(h);
  const pers=cf&&(/conflitt\w* (?:di|d') ?interess\w* del personale/.test(h)||!te&&/(?:con il ruolo di|in qualita di) (?:r\.? ?u\.? ?p\b|d\.? ?e\.? ?c\b|responsabile unico del (?:procedimento|progetto)|direttore dell' ?esecuzione)/.test(h));
  const dna=/^.{0,200}dichiarazione di (?:non )?applicabilita'? (?:del )?principio (?:dnsh|do no significant harm)/.test(h);
- const k=[tes&&'tes',te&&'tea',pers&&'coi',dna&&'dna'].filter(Boolean);
+ const k=[tes&&'tes',te&&'tea',pers&&'coi',dna&&'dna',obb&&'obb'].filter(Boolean);
  return k.length===1?k[0]:k.length?'':null;
 }
 const CUPRX=/\b[A-Z]\d{2}[A-Z]\d{2}[0-9A-Z]{9}\b/g;
