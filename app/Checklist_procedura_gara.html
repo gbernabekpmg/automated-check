@@ -1460,14 +1460,82 @@ function cellsXml(C,H,M,widths,extra){
  return x;
 }
 /* layout dell'Excel allineato al modello manuale (Checklist_pulita): una sezione per documento, una riga per controllo, esito in F,
-   colonna G libera per le integrazioni (mai compilata dall'app), note del pre-controllo in H. Solo rappresentazione: esiti e note
-   arrivano da propose() invariati. */
+   colonna G libera per le integrazioni (mai compilata dall'app), note del pre-controllo in H. Solo rappresentazione: esiti da propose() invariati;
+   note in forma sintetica (xlNote), con le note originali conservate in nraw. */
 const XL_LAB={pres:'Verifica formale (Doc presente/assente)',cup:'- Correttezza CUP',cig:'- Correttezza CIG',firma:'- Correttezza firma',barr:'- Barrare le opzioni non pertinenti',barr1:'- Barrare le opzioni (punto 1)',te:'- Verificare presenza dei titolari effettivi'};
 const XL_POS={cup:1,cig:2,barr1:3,te:4,firma:5,barr:6,nsch:7,comp:8,namot:9,pres:10};
 const XL_FILL={tes:32,vis:32,obb:30,rac:30,dop:30,coi:31,con:31,dna:31,pri:31,c52:31};
 const XL_EST={'':60,'✓':63,'✗':66,'NA':54,'–':57};/* +0 riga normale, +1 verifica formale, +2 sezione oro: lo sfondo resta quello della riga */
 /* resa come nel modello: vuota, ✓ e ✗ in Marlett (b = segno di spunta, r = X); NA e – in Arial. Solo export: gli esiti interni non cambiano */
 const XL_MAR={'':'','✓':'b','✗':'r'};
+/* note dell'Excel in forma sintetica: riscrive solo le frasi fisse note di propose(); il resto passa invariato.
+   Conserva valori, nomi, file, conteggi, fonti, limiti tecnici e verifiche manuali. Solo export: esiti e controlli non cambiano.
+   ctx = note originali della stessa riga (stesso CIG), usate solo per non ripetere l'esito DNSH già riportato nella riga della Dichiarazione. */
+const XL_RW=[
+ [/^Documento non caricato: da richiedere$/,'Documento non caricato.'],
+ [/^Manca la checklist della procedura: Allegato (\d+\.\d+) oppure, in alternativa, Allegato (\d+\.\d+)$/,'Manca All. $1 (o, in alternativa, All. $2).'],
+ [/Riporta il (CUP|CIG) (\S+) invece di (\S+)/g,'$1 rilevato: $2. Atteso: $3.'],
+ [/^CIG non riportato \(solo CUP o nessun codice\)$/,'CIG non riportato.'],
+ [/^Dettaglio (firme|CUP\/CIG) per file:$/,'Per file:'],
+ [/Firma del RUP (.+?) \(da elenco\) non trovata tra le firme digitali\./g,'Firma digitale del RUP $1 (elenco) non rilevata.'],
+ [/: il RUP indicato nell'elenco è ([^\n]+?)\. Verificare il RUP o far firmare il documento$/,'; RUP da elenco: $1. Verificare il RUP o far firmare il documento.'],
+ [/Firmatari digitali rilevati nell'insieme dei file: (.+?) \(il controllo eseguito riguarda solo l'impronta: vedi dettaglio per file\)/g,'Firmatari rilevati nei file: $1 (solo impronta: vedi dettaglio)'],
+ [/: firma digitale rilevata \(([^,()]+), (\d+ firm[ae])\): firmatari identificati: /g,': $1 ($2), firmatari: '],
+ [/: firma digitale rilevata \(([^,()]+), (\d+ firm[ae])\): /g,': $1 ($2): '],
+ [/controllo di integrità \(solo impronta, certificato, revoca e catena non verificati\): ([^;\n]+)/g,'$1; certificato, revoca e catena non verificati'],
+ [/nessuna firma digitale rilevata \(non esclude una firma autografa\)/g,'nessuna firma digitale (possibile firma autografa)'],
+ [/RUP: RUP da elenco (.+?) non identificato tra i firmatari, da verificare/g,'RUP $1 (elenco) non tra i firmatari: da verificare'],
+ [/RUP: il RUP da elenco (.+?) risulta tra i firmatari identificati/g,'RUP $1 (elenco) tra i firmatari'],
+ [/operatore economico: ruolo da verificare/g,'ruolo OE da verificare'],
+ [/CUP e CIG non verificabili automaticamente \(scansione o file non leggibile\)/g,'CUP e CIG non verificabili (scansione o file non leggibile)'],
+ /* DNSH */
+ [/Dichiarazione di applicabilità\/non applicabilità del principio DNSH/g,'Dichiarazione DNSH'],
+ [/Checklist DNSH rilevate: (\d+) file contenent[ei] (\d+) sched([ae]) distint([ae])/g,'Checklist DNSH: $1 file, $2 sched$3 distint$4'],
+ [/: intestazione nel testo e struttura del PDF/g,''],
+ [/Checklist DNSH rilevata\. Non è possibile verificarne la completezza e la corretta compilazione fino all'acquisizione della Dichiarazione DNSH\./g,'Checklist DNSH rilevata: completezza e compilazione da verificare dopo l\'integrazione della Dichiarazione DNSH.'],
+ [/Checklist DNSH non rilevate\. Richiedere la documentazione e verificarne la completezza e la corretta compilazione a seguito dell'integrazione della Dichiarazione DNSH\./g,'Checklist DNSH non rilevate: richiederle; completezza e compilazione da verificare dopo l\'integrazione della Dichiarazione DNSH.'],
+ [/Checklist DNSH non rilevate: almeno una checklist DNSH è sempre richiesta, indipendentemente dall'applicabilità del principio\./g,'Checklist DNSH non rilevate: almeno una è sempre richiesta, qualunque sia l\'applicabilità.'],
+ [/Controllo della compilazione sospeso: esito DNSH non determinato \(([^)]*)\); l'applicabilità non viene ricavata dalle checklist/g,'Controllo sospeso: esito DNSH non determinato ($1); l\'applicabilità non si ricava dalle checklist.'],
+ [/^Compilazione preliminare:$/,''],
+ [/occorrenze rilevate: /g,'occorrenze: '],
+ [/ – risposte Non applicabile rilevate \(testo estratto, da confermare\); controllo puntuale delle righe e delle motivazioni non ancora eseguito/g,' (da confermare) – righe e motivazioni non ancora verificate'],
+ [/^(scheda non identificata .*); scheda non identificata/,'$1'],
+ [/\(testo estratto, da confermare\)/g,'(da confermare)'],
+ [/ \(intestazioni ed etichette prestampate escluse\)/g,''],
+ [/^Esito preliminare basato sul testo estratto \(occorrenze, non righe\): non attesta la conformità della checklist\.$/,'Esito preliminare su occorrenze nel testo estratto, non su righe (intestazioni prestampate escluse): non attesta la conformità.'],
+ [/^Verificare manualmente la compilazione delle schede indicate come da verificare, non eseguibili o con possibile incoerenza\.$/,'Verificare a mano le schede da verificare, non eseguibili o con possibile incoerenza.'],
+ [/^Set di checklist incompleto: (\d+) sched(a distinta|e distinte) su (\d+) richieste dalla regola attualmente configurata nell'app\. Verificare le checklist mancanti$/,'Set incompleto: $1 sched$2 su $3 richieste (regola dell\'app). Verificare le checklist mancanti.'],
+ [/^Completezza numerica: soddisfatta secondo la regola attualmente configurata nell'app \((\d+) schede distinte; (\d+) richieste se il DNSH non è applicabile\)$/,'$1 schede distinte; $2 richieste se il DNSH non è applicabile (regola dell\'app).'],
+ [/^Completezza non determinabile automaticamente: le schede richieste non sono ricavabili in modo automatico \(la soglia di (\d+) schede si applica solo al DNSH non applicabile\)\. Verificare a mano che siano presenti le schede pertinenti$/,'Schede richieste non ricavabili automaticamente (soglia di $1 solo con DNSH non applicabile). Verificare a mano le schede pertinenti.'],
+ /* titolari effettivi */
+ [/Nessun titolare effettivo ricavabile dai documenti \(/g,'Nessun TE ricavabile dai documenti ('],
+];
+const XL_NAM=/^(.+?): (non riporta la dicitura di non applicabilità \(non applicabile, N\/A o simili\)|riporta la non applicabilità senza una motivazione riconoscibile)$/;
+const XL_NAMW={'non riporta la dicitura di non applicabilità (non applicabile, N/A o simili)':'dicitura di non applicabilità assente (non applicabile, N/A o simili)','riporta la non applicabilità senza una motivazione riconoscibile':'non applicabilità senza motivazione riconoscibile'};
+const xlEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const xlList=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a[0];
+function xlNote(id,esito,nota,ctx){
+ let t=String(nota||'');if(!t)return t;
+ const d=CL.docs.find(x=>x.id===id.split('.')[0]),fir=d&&d.fir;
+ /* esito DNSH: tolto dalla riga Checklist solo se la riga della Dichiarazione dello stesso CIG lo riporta identico */
+ if(id==='dnc.pres'&&ctx){const i=t.indexOf('Esito DNSH: ');if(i>0&&(ctx['dna.pres']||'').includes(t.slice(i)))t=t.slice(0,i).replace(/[\s.]+$/,'')+'.'}
+ /* firmatari previsti: già in colonna C (stesso documento) */
+ if(fir){const f=xlEsc(fir);
+  t=t.replace(new RegExp("Nessuna firma digitale: verificare firma autografa con documento d'identità \\("+f+'\\)','g'),"Nessuna firma digitale: verificare firma autografa e documento d'identità (firmatari in col. C).")
+   .replace(new RegExp('Verificare (per ciascun file )?che corrispondano a: '+f+'(?=$|\\n)','g'),'Verificare $1la corrispondenza con i firmatari previsti (col. C).')
+   .replace(new RegExp('(Solo \\d+ firm[ae] digital[ei] su \\d+ attese) \\('+f+'\\)','g'),'$1 (firmatari in col. C).')}
+ if(id.endsWith('.namot')){const it=t.split('; ');if(it.length&&it.every(x=>XL_NAM.test(x))){const g=new Map();for(const x of it){const[,f,w]=x.match(XL_NAM);g.set(w,[...(g.get(w)||[]),f])}t=[...g].map(([w,fs])=>fs.join(', ')+': '+XL_NAMW[w]).join('; ')}}
+ let L=t.split('\n').map(l=>{for(const[re,s]of XL_RW)l=l.replace(re,s);return l}).filter((l,i,a)=>l!==''||a.length===1);
+ /* righe per file «– file: dettaglio»: stessa coda RUP/OE su tutti i file → riportata una volta; dettagli identici → file raggruppati */
+ const FL=/^– (.+?): (.*)$/,fl=L.filter(l=>FL.test(l));
+ if(fl.length>1){const tail=l=>(l.match(/; (RUP .*)$/)||[])[1];const t0=tail(fl[0]);
+  if(t0&&fl.every(l=>tail(l)===t0)){L=L.map(l=>FL.test(l)?l.slice(0,-(t0.length+2)):l);const k=L.lastIndexOf(L.filter(l=>FL.test(l)).pop());L.splice(k+1,0,'Tutti i file: '+t0+'.')}}
+ const grp=(re,mk)=>{const out=[];for(const l of L){const m=l.match(re),p=out[out.length-1];if(m&&p&&p.m&&mk.key(p.m)===mk.key(m)){p.k.push(m[1]);continue}out.push(m?{m,k:[m[1]]}:{l})}L=out.map(o=>o.l!==undefined?o.l:o.k.length>1?mk.many(o.m,o.k):o.m[0])};
+ grp(FL,{key:m=>m[2],many:(m,k)=>'– '+k.join(', ')+': '+m[2]});
+ /* compilazione DNSH: schede dello stesso file con la stessa rilevazione → una riga, conteggi «per scheda» (mai sommati) */
+ grp(/^Scheda (\d+) \((.+?)\): (.*)$/,{key:m=>m[2]+'\u0000'+m[3],many:(m,k)=>'Schede '+xlList(k)+' ('+m[2]+'), per scheda: '+m[3]});
+ return L.join('\n');
+}
 function sheetXml(cup,rs){
  const r=rs[0],C={},H={},M=[],put=(a,b,v,s)=>{(C[a]=C[a]||{})[b]={v,s}},span=(a,b,c,d)=>M.push([a,b,c,d]),LAST=8,W=[29.4,22.1,35.2,39.2,32.4,19,25,60];
  const lines=(t,w)=>String(t||'').split('\n').reduce((s,l)=>s+est(l.length,w),0);
@@ -1529,7 +1597,9 @@ function sheetCumXml(cup,rs){
    put(row,5,XL_LAB[k]||'- '+CL.checks[k],gold?32:pr?34:33);
    rs.forEach((r,j)=>{const off=k!=='pres'&&['✗','NA'].includes(r.vals[d.id+'.pres']||''),v=off?'–':(r.vals[id]||''),mar=v in XL_MAR;
     (mar?fM:fA).push(colL(F0+j)+row);put(row,F0+j,mar?XL_MAR[v]:v,v in XL_EST?XL_EST[v]+o:(gold?40:pr?39:38))});
-   const nt=rs.filter(r=>r.notes[id]).map(r=>'CIG '+r.cig+': '+r.notes[id]).join('\n');
+   /* CIG con nota identica (originale e sintetica) raggruppati in una riga con l'elenco esplicito dei CIG; nessun conteggio sommato */
+   const g=[];for(const r of rs)if(r.notes[id]){const k=(r.nraw?r.nraw[id]:'')+'\u0000'+r.notes[id],q=g.find(x=>x.k===k);if(q)q.c.push(r.cig);else g.push({k,c:[r.cig],n:r.notes[id]})}
+   const nt=g.map(q=>'CIG '+q.c.join(', ')+': '+q.n).join('\n');
    put(row,NC,nt,gold?47:pr?46:45);put(row,IC,'',gold?44:pr?43:42);
    H[row]=Math.max(15,12*Math.max(lines(XL_LAB[k]||CL.checks[k],30),lines(nt,64))+4);row++}
   const e=row-1,dc=XL_FILL[d.id]||29,fon=(d.fon||'').split('\n').filter(Boolean).map(l=>'- '+l).join('\n');
@@ -1581,9 +1651,11 @@ async function buildXlsx(groups,sx=sheetXml){
 async function curRow(){
  const cup=up($('#cup').value),cig=up($('#cig').value);
  await dnshPosLoad();
- const{P}=propose(),vals={},notes={};
- for(const it of ITEMS){const p=P[it.id];vals[it.id]=p?p.e:'';notes[it.id]=p?p.n:''}
- verify();return{asst:$('#asst').value.trim(),cup,tit:AR()[cup]?.[1]||'',linea:AR()[cup]?.[4]||'',rup:rupOf(cup),ver:VER,pda:'',cig,ogg:$('#ogg').value.trim(),vals,notes,data:new Date().toLocaleDateString('it-IT')};
+ const{P}=propose(),vals={},nraw={},notes={};
+ for(const it of ITEMS){const p=P[it.id];vals[it.id]=p?p.e:'';nraw[it.id]=p?p.n:''}
+ /* note dell'Excel: forma sintetica sulla copia; le note originali restano in nraw (confronto nel cumulativo) */
+ for(const it of ITEMS)notes[it.id]=xlNote(it.id,vals[it.id],nraw[it.id],nraw);
+ verify();return{asst:$('#asst').value.trim(),cup,tit:AR()[cup]?.[1]||'',linea:AR()[cup]?.[4]||'',rup:rupOf(cup),ver:VER,pda:'',cig,ogg:$('#ogg').value.trim(),vals,notes,nraw,data:new Date().toLocaleDateString('it-IT')};
 }
 $('#dl').onclick=async()=>{TB++;try{
  const cup=up($('#cup').value),cig=up($('#cig').value);

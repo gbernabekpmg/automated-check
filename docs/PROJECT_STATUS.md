@@ -1,6 +1,6 @@
 # Stato del progetto automated-check
 
-Ultimo aggiornamento: 2026-12-16. Ultima patch funzionale: pre-controllo Fattura + Allegato 12 nei Giustificativi, sul branch `feature/giustificativi-mode` (`7d59ac0`, `5df3321`, `aaf56e8`, sezione D-quater), con collaudo positivo in Edge riferito dall'utente. Patch precedente sull'export: allineamento dell'export Excel alla checklist manuale, sul branch `uniform-layout`: `5b37bf0` «Align Excel export with manual checklist layout», `2ae738a` «Match manual checklist outcome styling», `71dbb88` «Render checklist outcomes with Marlett symbols». Ultima patch DNSH: M7d, commit `8332bc7` «Add DNSH per-row comment association». M7c: `ee212bd` «Add DNSH question-answer cell association». M7b: `f5ce14a` «Add structural DNSH checklist table reconstruction». M6b3: `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
+Ultimo aggiornamento: 2026-12-17. Ultima patch funzionale: note dell'export Excel in forma sintetica («Compact Excel Notes», commit «Improve Excel export notes readability», sezione D-sexies), collaudo in Edge ed Excel desktop da eseguire. Patch precedente: riconoscimento della dichiarazione sugli obblighi PNRR distinta dalle dichiarazioni di conflitto di interessi (`e00aa9a`, sezione D-quinquies), con collaudo positivo in Edge riferito dall'utente. Patch precedente sui Giustificativi: pre-controllo Fattura + Allegato 12, sul branch `feature/giustificativi-mode` (`7d59ac0`, `5df3321`, `aaf56e8`, sezione D-quater), con collaudo positivo in Edge riferito dall'utente. Patch precedente sull'export: allineamento dell'export Excel alla checklist manuale, sul branch `uniform-layout`: `5b37bf0` «Align Excel export with manual checklist layout», `2ae738a` «Match manual checklist outcome styling», `71dbb88` «Render checklist outcomes with Marlett symbols». Ultima patch DNSH: M7d, commit `8332bc7` «Add DNSH per-row comment association». M7c: `ee212bd` «Add DNSH question-answer cell association». M7b: `f5ce14a` «Add structural DNSH checklist table reconstruction». M6b3: `8c9d5b4` «Add per-file signature details for DNSH checklists». M6b2: `1921e4a` «Add per-file CUP and CIG notes for DNSH checklists». M6b1: `dbdd69f` «Extend CIG extraction and flag uncertain TE sources», con la correzione `ce61426` «Preserve relevant TE fallback with discordant communications». La correzione M7a è il commit `a073d53`.
 
 Questo documento riassume lo stato operativo. Il codice e la cronologia Git sono la fonte definitiva: prima di ogni modifica verificare branch, HEAD e `git status --short`.
 
@@ -50,6 +50,8 @@ Applicazione HTML/JavaScript offline per il pre-controllo della documentazione d
 | Interfaccia ridisegnata e tab per CIG nelle Attestazioni (`feature/ui-multi-tab`) | sì (`37c1b7c`) | sì | parziale: prova delle tab in Edge riferita dall'utente, senza esiti puntuali |
 | Export cumulativo per CIG dello stesso CUP | sì (`e28b56c`, `624b0dc`) | sì | da verificare (Edge ed Excel desktop) |
 | Giustificativi: estrazione di CIG e numero di mandato corretta | sì (`80c2a34`) | sì (16/16, fixture sintetiche) | sì, in Edge: esito positivo riferito dall'utente per CIG e numero di mandato |
+| Export Excel: note automatiche in forma sintetica (singolo e cumulativo) | sì («Improve Excel export notes readability») | sì (fixture e dati sintetici) | NON TESTATO (Edge ed Excel desktop) |
+| Classificazione: dichiarazione sugli obblighi PNRR distinta dai conflitti RUP/DEC | sì (`e00aa9a`) | sì (fixture sintetiche) | sì, in Edge: esito positivo riferito dall'utente |
 | Giustificativi: pre-controllo Fattura + Allegato 12, data ISO, interfaccia semplificata | sì (`7d59ac0`, `5df3321`, `aaf56e8`) | sì (fixture sintetiche) | sì, in Edge: esito positivo riferito dall'utente sul fascicolo S3K (firma da verificare) |
 | Giustificativi: inventario per tipologia, «Esente IVA», mandato principale | sì (`db01211`) | sì (fixture sintetiche) | NON TESTATO (fascicoli reali in Edge) |
 | Modalità Giustificativi separata, con tab per mandato (`feature/giustificativi-mode`) | sì (`9d9a975`, `068245d`, `c537390`) | sì | parziale: schermata dell'utente sul riquadro messaggi (difetto corretto in `068245d`, correzione non ancora provata in Edge) |
@@ -110,7 +112,49 @@ Branch `feature/ui-multi-tab` (da `d79f3ed`) e, a seguire, `feature/giustificati
 | Data ISO, template dell'Allegato 12, elenco semplificato | `aaf56e8` Fix invoice date matching and simplify expense document list | «Data documento» accettata in formato aaaa-mm-gg e gg/mm/aaaa, confrontata normalizzata con le righe dell'allegato; data in lettere tra parentesi non contata; date diverse nel campo: abbinamento da verificare; date di ordine, scadenza o quietanza mai usate come ripiego. Dopo un abbinamento univoco per numero e data, la dicitura del paragrafo dell'allegato è integrata solo se la stessa frase si riferisce alle fatture elencate (es. «la/e seguente/i fattura/e … risulta/risultano integralmente finanziata/e»); altrimenti «non attribuita». CUP e CIG etichettati sopra il prospetto usati solo per segnalare discordanze, mai per integrare. Dicitura: NextGenerationEU, Next Generation EU, NextGenEU, NextGen EU, Next Gen EU, anche maiuscoli, con trattini o a capo; «UE» o «PNRR» da soli non bastano. Griglia riepilogativa dell'inventario eliminata dall'interfaccia (dati ancora calcolati); restano l'elenco dei documenti con la tendina della tipologia modificabile e la logica «Esente IVA», ora indicata con «NA · esente IVA» sulla riga del file. |
 | Tab per mandato | `c537390` Add per-mandate tabs for expense supporting documents | In Giustificativi una tab per mandato, con file, campi e messaggi propri; mandati con lo stesso CIG o con CIG diversi ammessi. Segnalati, senza bloccare, CUP diversi tra le tab e numeri di mandato ripetuti nei campi. |
 
+## D-quinquies. Classificazione: dichiarazione sugli obblighi PNRR
+
+Branch `feature/giustificativi-mode`. Solo `byText()`: nessuna modifica a `propose()`, DNSH, firme, RUP/DEC, titolari effettivi, export o all'ordine del riconoscimento per nome del file e intestazione.
+
+| Patch | Commit | Contenuto |
+|---|---|---|
+| Obblighi PNRR distinti dai conflitti RUP/DEC | `e00aa9a` Recognize PNRR obligations declaration separately from conflict of interest declarations | Causa: la dichiarazione sugli obblighi PNRR ai fini della rendicontazione (template ministeriale, RUP dichiarante, conflitti di interessi al punto 3 tra gli obblighi) era classificata come attestazione di conflitto di interessi RUP/DEC, sia dalla regola del contenuto (citazione dei conflitti + ruolo RUP nell'intestazione), sia dal riconoscimento di riserva sull'intestazione (voce conflitti prima della voce obblighi). Ora: titolo forte («dichiarazione/attestazione … obblighi PNRR … ai fini della rendicontazione» o «da allegare al rendiconto di progetto quale attestazione dei controlli») o debole («… rispetto degli obblighi PNRR») nelle prime righe; in mancanza di titolo, riconoscimento per struttura con tutte le condizioni insieme (intestazione senza temi di altre voci, dichiarante che «dichiara», elenco numerato di più dichiarazioni in prima persona «di aver/avere/assicurare/garantire», finalità di rendicontazione, temi di più voci della checklist). Le citazioni di RUP, conflitti o DNSH nel corpo non determinano il tipo. Un titolo esplicito di assenza di conflitto prevale sul titolo debole e sulla struttura; con titolo forte di entrambe le tipologie il tipo resta da scegliere a mano. |
+
+## D-sexies. Export Excel: note sintetiche (Compact Excel Notes)
+
+Branch `feature/giustificativi-mode`. Solo rappresentazione delle note nell'export: nessuna modifica a `propose()`, `verify()`, controlli, esiti, classificazione, Giustificativi, layout, stili, menu, riepilogo, colonna «Integrazioni/Modifiche» o numero di fogli. Il riquadro delle verifiche nell'app è invariato.
+
+| Patch | Commit | Contenuto |
+|---|---|---|
+| Note sintetiche | «Improve Excel export notes readability» | `xlNote(id, esito, nota, ctx)`, usata solo da `curRow()` sulla copia delle note, per l'export singolo e il cumulativo. Riscrive soltanto le frasi fisse note prodotte da `propose()` (catalogo ricavato dalle regressioni sintetiche); le frasi non riconosciute restano invariate. Le note originali restano in `nraw`. Criteri: forma più breve a parità di contenuto; conservati CUP/CIG attesi e rilevati, nominativi e ruoli dichiarati, file, pagine, conteggi, fonti (es. fonte secondaria dei TE), anomalie, limiti tecnici e verifiche manuali. Firme: «certificato, revoca e catena non verificati» resta su ogni riga per file; integrità dell'impronta e validità del certificato restano distinte; nessun ruolo attribuito ai firmatari. Firmatari previsti tolti dalla nota solo se identici a quelli dello stesso documento (rimando alla colonna C); nessun RTI dato per accertato. Deduplicazione: file con dettaglio identico raggruppati in una riga; coda RUP/OE uguale per tutti i file riportata una volta; schede DNSH dello stesso file con la stessa rilevazione raggruppate con conteggio «per scheda», mai sommato; nel cumulativo, CIG con nota identica sia sintetica sia originale raggruppati con elenco esplicito («CIG A, B: …»). DNSH: l'esito DNSH è tolto dalla nota della riga Checklist solo se la riga della Dichiarazione dello stesso CIG lo riporta identico; altrimenti resta. Occorrenze nel testo non diventano righe verificate: restano «da confermare», «non su righe» e «non attesta la conformità». Nessuna nota positiva viene svuotata; esito non usato per cambiare il contenuto. Altezze di riga ricalcolate sul testo più breve. |
+
 ## E. Test
+
+### Export Excel: note sintetiche («Improve Excel export notes readability»)
+
+Solo dati e fixture sintetici; esempi Excel generati fuori dal repository.
+
+| Prova | Esito |
+|---|---|
+| Regressione delle Attestazioni (14 json, 227 xlsx) rispetto a `e00aa9a` | PASS: esiti, stili, menu, celle unite e celle diverse dalle note identici; cambiano solo 3916 note e 588 altezze di riga |
+| Conservazione del contenuto sulle 3916 note cambiate: nessuna nota svuotata; file, codici CUP/CIG e numeri conservati; diciture di limite e verifica manuale conservate | PASS; differenze attese: «da richiedere» tolto da «Documento non caricato», firmatari previsti rinviati alla colonna C, esito DNSH tolto dalla riga Checklist (146/146 presente identico nella riga Dichiarazione dello stesso CIG) |
+| Test unitari di `xlNote` (frasi note, 30 note non riconosciute invariate, firmatari di altro documento non toccati, raggruppamenti, conteggi non sommati, regola DNSH, cumulativo con nota sintetica uguale e originale diversa non raggruppato) | PASS 59/59 |
+| Export cumulativo (atteso aggiornato al raggruppamento dei CIG), tab per CIG, drag & drop | PASS 29/29, 18/18, 16/16 |
+| Giustificativi (11 suite) e classificazione (16/16, 18/18) | PASS, invariati |
+| Lunghezza delle note (227 export, 4461 note non vuote) | media 106 → 72 caratteri; massimo 1547 → 839; totale −32%. Esempio cumulativo sintetico su 3 CIG: −38% |
+| Collaudo in Edge ed Excel desktop | NON TESTATO |
+
+
+### Classificazione: dichiarazione sugli obblighi PNRR (`e00aa9a`)
+
+Fixture sintetiche; il template ministeriale vuoto fornito dall'utente usato solo in locale, non nel repository.
+
+| Prova | Esito |
+|---|---|
+| Titolo e varianti: template vuoto, template compilato (8 punti), titolo «relativa al» e titolo breve, punto 3 in prima e in seconda pagina, nomi file fuorvianti, dichiarazione di conflitti RUP e DEC, dichiarazione di conflitti che cita gli obblighi PNRR, documento con entrambi i titoli (scelta manuale), caricamento contemporaneo (16 casi; 4/16 sul codice precedente) | PASS 16/16 |
+| Riconoscimento per struttura: titolo completo e abbreviato, senza titolo, titolo non estratto, punti mancanti con e senza titolo, conflitti RUP e DEC con elenco numerato, conflitti che citano altri obblighi con e senza titolo, nota informativa, verbale, guida e attestazione di regolarità con più temi (non classificati come obblighi, invariati), documento ambiguo, caricamento contemporaneo: ciascun documento alimenta solo la propria voce (18 casi) | PASS 18/18 |
+| Regressione delle Attestazioni (14 json, 227 xlsx), unit 32/32, export cumulativo 29/29, tab per CIG 18/18, drag & drop 16/16, test dei Giustificativi | nessuna differenza; PASS |
+| Collaudo in Edge | positivo, riferito dall'utente |
 
 ### Interfaccia, export cumulativo e Giustificativi (`37c1b7c` → `c537390`)
 
@@ -269,6 +313,8 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 
 ## F. Limiti aperti
 
+- **Note sintetiche dell'Excel:** il formatter riconosce solo le frasi del catalogo: frasi nuove o modificate in `propose()` restano nella forma estesa finché il catalogo non è aggiornato. Le note sui titolari effettivi sono quasi invariate. Il raggruppamento avviene solo tra righe consecutive dello stesso tipo. Gli esempi Excel sono costruiti con frasi di `propose()` e dati inventati, non da un caricamento completo. Edge ed Excel desktop non collaudati.
+- **Classificazione per intestazione (preesistente):** se il contenuto non basta, il riconoscimento di riserva sull'intestazione assegna la prima voce che corrisponde e la voce conflitti precede le altre; un documento generico che cita più obblighi PNRR (nota, verbale, guida) o un'attestazione di un'altra voce che cita i conflitti può ancora risultare «conflitti RUP/DEC». Il riconoscimento degli obblighi PNRR per struttura richiede un dichiarante e un elenco di dichiarazioni in prima persona; scansioni e titoli molto diversi restano al riconoscimento di riserva.
 - **M6b1, limiti dell'estrazione:** non estratti i valori isolati dei campi modulo (richiederebbe di modificare `readPdf`), i qualificatori fuori dall'elenco previsto e gli elenchi che proseguono a capo. Resta un rischio residuo di falso positivo per una parola di aspetto esadecimale subito dopo un'etichetta CIG. I qualificatori estratti sono solo informativi.
 - **M6b2, presentazione:** il dettaglio per file è agganciato alla nota CUP (o CIG se il CUP non è impostato), quindi nell'Excel compare con il prefisso «CUP:» anche quando riguarda il CIG. Il pre-controllo non sostituisce la verifica manuale.
 - **XLSX in busta P7M:** fuori perimetro, nessuna estensione prevista in M6b.
@@ -314,7 +360,7 @@ Le fixture e gli script di test non sono nel repository: erano temporanei di ses
 
 ## H. Prossimo passaggio
 
-Branch `feature/giustificativi-mode` pubblicato fino al pre-controllo Fattura + Allegato 12 (`aaf56e8`) e alla relativa documentazione, non integrato. Il pre-controllo ha avuto esito positivo in Edge sul fascicolo S3K, secondo l'utente, con firma ancora da verificare; la correzione di CIG e mandato (`80c2a34`) ha avuto esito positivo in Edge per i due campi. Il flusso Giustificativi resta separato dalle Attestazioni: le regressioni automatiche delle Attestazioni e dell'export non mostrano differenze. Restano NON TESTATI in Edge con fascicoli reali le tab per mandato, l'inventario, «Esente IVA» e l'export cumulativo. Prossima attività proposta: DURC (vedi sezione G). Nessuna patch successiva avviata.
+Branch `feature/giustificativi-mode` pubblicato fino alla patch «Compact Excel Notes» (commit «Improve Excel export notes readability», sezione D-sexies), non integrato; da eseguire il collaudo in Edge e l'apertura in Excel desktop dell'export singolo e cumulativo. La correzione della classificazione della dichiarazione sugli obblighi PNRR (`e00aa9a`) ha avuto collaudo positivo in Edge riferito dall'utente. Il pre-controllo Fattura + Allegato 12 è pubblicato fino a `aaf56e8`. Il pre-controllo ha avuto esito positivo in Edge sul fascicolo S3K, secondo l'utente, con firma ancora da verificare; la correzione di CIG e mandato (`80c2a34`) ha avuto esito positivo in Edge per i due campi. Il flusso Giustificativi resta separato dalle Attestazioni: le regressioni automatiche delle Attestazioni e dell'export non mostrano differenze. Restano NON TESTATI in Edge con fascicoli reali le tab per mandato, l'inventario, «Esente IVA» e l'export cumulativo. Prossima attività proposta: DURC (vedi sezione G). Nessuna patch successiva avviata.
 
 Il branch `uniform-layout` (fino a `71dbb88` e al commit di documentazione) è pubblicato sul remoto ma non è integrato in `integrazione-html` né in `main`: l'integrazione richiede una decisione separata. Resta da eseguire la prova in Edge dell'export Excel uniforme.
 
