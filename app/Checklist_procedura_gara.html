@@ -1196,45 +1196,45 @@ function teCheck(){
  const notTes=C.map(c=>c.f+': '+(c.st==='illeggibile'?'presente ma illeggibile ('+c.why.join('; ')+'): TE non estratti, verifica manuale':
   'operatore '+oeN(c.oe)+(c.dich?'; dichiarante '+c.dich.n+(c.dich.q?' ('+c.dich.q+')':' (qualità non determinabile)'):'; dichiarante non leggibile')+(c.crit?'; criterio: '+c.crit:'')+
   (c.te.length?'; TE: '+c.te.map(t=>nTe(t)+(t.src?' – '+t.src:'')+(t.unc?' [incerto]':'')).join('; '):'')+(c.st==='insufficiente'?' – presente ma insufficiente':'')+(c.why.length?' – da verificare: '+c.why.join('; '):'')+c.cn)).join('\n');
- const notTea=A.map(a=>{if(a.st==='illeggibile')return a.f+': presente ma illeggibile, dati non estratti';
+ const notTea=A.map(a=>{a.cmp=[];a.cmpSt='';if(a.st==='illeggibile')return a.f+': presente ma illeggibile, dati non estratti';
   let s=a.f+': '+(a.decl.length?a.decl.map(x=>x.n+' ('+(x.q||'qualità non determinabile')+')').join('; '):'dichiarante non leggibile')+'; operatore '+oeN(a.oe)+'; TE indicati: '+(a.te.length?a.te.map(t=>nTe(t)+' – '+t.via).join('; '):'nessuno esplicito');
   s+=a.cn;
   if(prim.length){const cm=prim.filter(c=>oeSame(c.oe,a.oe)===true);
-   if(!cm.length)return s+' – '+(prim.some(c=>oeSame(c.oe,a.oe)===false)?'operatore diverso da quello delle Comunicazioni: non confrontata':'operatore non abbinabile con certezza alla Comunicazione: da verificare');
+   if(!cm.length){a.cmpSt=prim.some(c=>oeSame(c.oe,a.oe)===false)?'diffop':'nomatch';return s+' – '+(prim.some(c=>oeSame(c.oe,a.oe)===false)?'operatore diverso da quello delle Comunicazioni: non confrontata':'operatore non abbinabile con certezza alla Comunicazione: da verificare')}
    const RT=R.filter(x=>cm.some(c=>c.oe===x.oe)),out=[];
    for(const t of a.te){const h=RT.map(x=>[x,tePair(x,t)]).filter(x=>x[1]);const b=h.find(x=>x[1]==='cf')||h.find(x=>x[1]==='nome')||h[0];
-    out.push(t.n+': '+(!b?'non presente nella Comunicazione (divergenza da verificare)':b[1]==='cf'?'riscontrato nella Comunicazione (CF coincidente)':b[1]==='nome'?'riscontrato nella Comunicazione (nominativo)':b[1]==='parz'?'nominativo parziale, da verificare':'stesso nominativo ma CF diverso: da verificare'))}
-   for(const x of a.decl)if(x.q&&x.q!=='titolare effettivo'){const b=RT.find(y=>['cf','nome'].includes(tePair(y,x)));out.push(x.n+' ('+x.q+'): '+(b?'risulta TE nella Comunicazione':'non indicato come TE nella Comunicazione (nessuna verifica di titolarità richiesta)'))}
+    a.cmp.push({n:t.n,r:!b?'no':b[1]==='cf'?'cf':b[1]==='nome'?'nome':b[1]==='parz'?'parz':'cfko'});out.push(t.n+': '+(!b?'non presente nella Comunicazione (divergenza da verificare)':b[1]==='cf'?'riscontrato nella Comunicazione (CF coincidente)':b[1]==='nome'?'riscontrato nella Comunicazione (nominativo)':b[1]==='parz'?'nominativo parziale, da verificare':'stesso nominativo ma CF diverso: da verificare'))}
+   for(const x of a.decl)if(x.q&&x.q!=='titolare effettivo'){const b=RT.find(y=>['cf','nome'].includes(tePair(y,x)));a.cmp.push({n:x.n,q:x.q,r:b?'te':'notte'});out.push(x.n+' ('+x.q+'): '+(b?'risulta TE nella Comunicazione':'non indicato come TE nella Comunicazione (nessuna verifica di titolarità richiesta)'))}
    if(out.length)s+=' – confronto con la Comunicazione: '+out.join('; ')}
-  else s+=' – fonte secondaria ('+(Cd.length?'Comunicazione con CIG diverso da quello della procedura: non usata come termine di confronto':'Comunicazione '+(tes.length?'non utilizzabile':'assente'))+')';
+  else a.cmpSt='secondary',s+=' – fonte secondaria ('+(Cd.length?'Comunicazione con CIG diverso da quello della procedura: non usata come termine di confronto':'Comunicazione '+(tes.length?'non utilizzabile':'assente'))+')';
   return s}).join('\n');
  /* riga 6: confronto con la sezione TE delle dichiarazioni RUP/DEC */
- let e='',why=[];const K=[];
+ let e='',why=[];const K=[],KD=[];/* KD: esito strutturato per dichiarazione, solo informativo (note dell'Excel) */
  const why0=!tes.length?'Comunicazione assente':!prim.length?'Comunicazione presente ma '+C.map(c=>c.ko&&c.st==='ok'?'con CIG diverso da quello della procedura, pertinenza al fascicolo da verificare':c.st).join('/'):'';
  if(coiAll.length){
   if(!R.length)why.push('Nessun titolare effettivo ricavabile dai documenti'+(why0?' ('+why0+(tea.length?'; nessun TE esplicito nelle attestazioni TE/RL leggibili':'')+')':'')+': confronto con le dichiarazioni RUP/DEC da fare a mano');
   else for(const d of coiAll){const f=short(d.name);
-   if(d.scan){K.push({f,ok:false});why.push(f+': illeggibile, non confrontata');continue}
+   if(d.scan){K.push({f,ok:false});KD.push({f,st:'scan'});why.push(f+': illeggibile, non confrontata');continue}
    const pk=cigKo(d),pn=cigN(d)?' ['+cigN(d).slice(3)+(pk?' – confronto non conclusivo, nessun esito negativo automatico':'')+']':'';
-   const s=teSec(d);if(!s){K.push({f,ok:false});why.push(f+': sezione dedicata ai TE non individuata, da verificare'+pn);continue}
-   if(!s.E.length){K.push({f,ok:false});why.push(f+': sezione TE senza nominativi leggibili, da verificare'+pn);continue}
-   const used=new Set,res=[];let good=true,ko=[];
+   const s=teSec(d);if(!s){K.push({f,ok:false});KD.push({f,st:'nosec',pk});why.push(f+': sezione dedicata ai TE non individuata, da verificare'+pn);continue}
+   if(!s.E.length){K.push({f,ok:false});KD.push({f,st:'empty',pk});why.push(f+': sezione TE senza nominativi leggibili, da verificare'+pn);continue}
+   const used=new Set,res=[],rk=[];let good=true,ko=[];
    for(const t of R){const sm=s.E.filter(x=>oeSame(t.oe,x.oe)===true),un=s.E.filter(x=>oeSame(t.oe,x.oe)===null);
     const hit=(L2)=>L2.map(x=>[x,tePair(t,x)]).filter(x=>x[1]),hs=hit(sm),hu=hit(un),homo=R.filter(y=>y!==t&&nKey(y.n)===nKey(t.n)).length>0;
     [...hs,...hu].forEach(x=>used.add(x[0]));
-    if(hs.some(x=>x[1]==='nome')&&!homo){res.push(t.n+': citato'+(t.rel?'':' (fonte non certa'+(t.inc?': pertinenza di '+t.inc+' da verificare':'')+')'));if(!t.rel)good=false;continue}
+    if(hs.some(x=>x[1]==='nome')&&!homo){rk.push({n:t.n,r:'citato',unc:!t.rel,inc:t.inc});res.push(t.n+': citato'+(t.rel?'':' (fonte non certa'+(t.inc?': pertinenza di '+t.inc+' da verificare':'')+')'));if(!t.rel)good=false;continue}
     good=false;
-    if(hs.length||hu.length){res.push(t.n+': '+(homo?'omonimia tra TE, da verificare':hs.some(x=>x[1]==='nome')||hu.some(x=>x[1]==='nome')?'citato, operatore non verificabile':'citato con nominativo parziale, da verificare'));continue}
-    if(sm.length&&t.rel&&prim.length){ko.push(t.n);res.push(t.n+' ('+oeN(t.oe)+'): non citato nella sezione TE')}
-    else res.push(t.n+': '+(sm.length?'non citato nella sezione TE (fonte non certa'+(t.inc?', pertinenza di '+t.inc+' da verificare':': da verificare')+')':un.length?'non trovato; operatori della sezione non verificabili, da verificare':'operatore '+oeN(t.oe)+' non citato nella sezione: contesto diverso, non confrontato'))}
+    if(hs.length||hu.length){rk.push({n:t.n,r:homo?'omo':hs.some(x=>x[1]==='nome')||hu.some(x=>x[1]==='nome')?'opnv':'parz'});res.push(t.n+': '+(homo?'omonimia tra TE, da verificare':hs.some(x=>x[1]==='nome')||hu.some(x=>x[1]==='nome')?'citato, operatore non verificabile':'citato con nominativo parziale, da verificare'));continue}
+    if(sm.length&&t.rel&&prim.length){ko.push(t.n);rk.push({n:t.n,r:'nc'});res.push(t.n+' ('+oeN(t.oe)+'): non citato nella sezione TE')}
+    else rk.push({n:t.n,r:sm.length?'ncu':un.length?'unv':'ctx',unc:!!sm.length,inc:t.inc}),res.push(t.n+': '+(sm.length?'non citato nella sezione TE (fonte non certa'+(t.inc?', pertinenza di '+t.inc+' da verificare':': da verificare')+')':un.length?'non trovato; operatori della sezione non verificabili, da verificare':'operatore '+oeN(t.oe)+' non citato nella sezione: contesto diverso, non confrontato'))}
    const ex=s.E.filter(x=>!used.has(x));
-   K.push({f,ok:good&&!pk,ko:pk?0:ko.length});why.push(f+': '+res.join('; ')+(ex.length?' · nominativi aggiuntivi (nessuna bocciatura): '+ex.map(x=>x.n+(x.oe?' – '+x.oe.n:'')).join('; '):'')+pn)}
+   K.push({f,ok:good&&!pk,ko:pk?0:ko.length});KD.push({f,st:'ok',res:rk,ex:ex.map(x=>x.n),pk});why.push(f+': '+res.join('; ')+(ex.length?' · nominativi aggiuntivi (nessuna bocciatura): '+ex.map(x=>x.n+(x.oe?' – '+x.oe.n:'')).join('; '):'')+pn)}
   if(R.length){if(K.some(k=>k.ko))e='✗';else if(prim.length&&K.length&&K.every(k=>k.ok)&&C.every(c=>c.st==='ok'))e='✓'}
   if(R.length&&!prim.length)why.unshift('Fonte: '+[R.some(t=>!t.cd)&&'TE esplicitamente indicati nelle attestazioni TE/RL',R.some(t=>t.cd)&&'TE della Comunicazione con CIG discordante, solo come dati da verificare'].filter(Boolean).join('; ')+' ('+why0+'); esito da verificare');
   else if(R.length&&C.some(c=>c.st!=='ok'||c.ko))why.unshift('Fonte: Comunicazione (alcune Comunicazioni non utilizzabili: '+C.filter(c=>c.st!=='ok'||c.ko).map(c=>c.f+' '+(c.st==='ok'?'CIG discordante, pertinenza da verificare':c.st)).join(', ')+')');
  }
  const sum=coiAll.length&&(tes.length||tea.length)?'Titolari effettivi'+(mode?' (fonte: '+mode+')':'')+': '+R.length+' individuat'+(R.length===1?'o':'i')+' – confronto con le dichiarazioni RUP/DEC: '+(e==='✓'?'verificato':e==='✗'?'nominativi non citati':'da verificare')+' (dettagli nella riga 6)':'';
- return{coi,tea,rupCoi,rup,R,mode,e,note:why.join('\n'),tes:notTes,tea5:notTea,sum};
+ return{coi,tea,rupCoi,rup,R,mode,e,note:why.join('\n'),tes:notTes,tea5:notTea,sum,C,A,KD,why0,prim:prim.length,Cd:Cd.length,nC:tes.length};
 }
 
 /* ---------- riconoscimento CUP/CIG ---------- */
@@ -1453,7 +1453,7 @@ function cellsXml(C,H,M,widths,extra){
   for(const cc of Object.keys(C[rr]).map(Number).sort((a,b)=>a-b)){const{v,s}=C[rr][cc],ref=colL(cc)+rr;
    x+=v===''||v==null?`<c r="${ref}" s="${s}"/>`:typeof v==='number'?`<c r="${ref}" s="${s}"><v>${v}</v></c>`:`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`}
   x+='</row>'}
- x+='</sheetData>';
+ x+='</sheetData>'+(extra.af?'<autoFilter ref="'+extra.af+'"/>':'');
  if(M.length)x+=`<mergeCells count="${M.length}">`+M.map(([a,b,c,d])=>`<mergeCell ref="${colL(b)}${a}:${colL(d)}${c}"/>`).join('')+'</mergeCells>';
  x+=extra.tail||'';
  x+=`<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="${extra.fitH??1}"/></worksheet>`;
@@ -1461,7 +1461,7 @@ function cellsXml(C,H,M,widths,extra){
 }
 /* layout dell'Excel allineato al modello manuale (Checklist_pulita): una sezione per documento, una riga per controllo, esito in F,
    colonna G libera per le integrazioni (mai compilata dall'app), note del pre-controllo in H. Solo rappresentazione: esiti da propose() invariati;
-   note in forma sintetica (xlNote), con le note originali conservate in nraw. */
+   note operative brevi (xlBrief, xlNote per i casi residui); le note originali restano in nraw e nel foglio «Dettaglio note». */
 const XL_LAB={pres:'Verifica formale (Doc presente/assente)',cup:'- Correttezza CUP',cig:'- Correttezza CIG',firma:'- Correttezza firma',barr:'- Barrare le opzioni non pertinenti',barr1:'- Barrare le opzioni (punto 1)',te:'- Verificare presenza dei titolari effettivi'};
 const XL_POS={cup:1,cig:2,barr1:3,te:4,firma:5,barr:6,nsch:7,comp:8,namot:9,pres:10};
 const XL_FILL={tes:32,vis:32,obb:30,rac:30,dop:30,coi:31,con:31,dna:31,pri:31,c52:31};
@@ -1473,6 +1473,7 @@ const XL_MAR={'':'','✓':'b','✗':'r'};
    ctx = note originali della stessa riga (stesso CIG), usate solo per non ripetere l'esito DNSH già riportato nella riga della Dichiarazione. */
 const XL_RW=[
  [/^Documento non caricato: da richiedere$/,'Documento non caricato.'],
+ [/^È presente la checklist Allegato (\d+\.\d+): l'Allegato \d+\.\d+ non è applicabile$/,'NA: presente All. $1.'],
  [/^Manca la checklist della procedura: Allegato (\d+\.\d+) oppure, in alternativa, Allegato (\d+\.\d+)$/,'Manca All. $1 (o, in alternativa, All. $2).'],
  [/Riporta il (CUP|CIG) (\S+) invece di (\S+)/g,'$1 rilevato: $2. Atteso: $3.'],
  [/^CIG non riportato \(solo CUP o nessun codice\)$/,'CIG non riportato.'],
@@ -1536,6 +1537,225 @@ function xlNote(id,esito,nota,ctx){
  grp(/^Scheda (\d+) \((.+?)\): (.*)$/,{key:m=>m[2]+'\u0000'+m[3],many:(m,k)=>'Schede '+xlList(k)+' ('+m[2]+'), per scheda: '+m[3]});
  return L.join('\n');
 }
+/* ---------- note operative brevi dell'Excel (solo export) ----------
+   Generate dai dati strutturati già usati da propose() (file, firme, RUP, DNSH, titolari effettivi): selezionano le informazioni operative,
+   senza ripetere nomi file, nominativi, enti e spiegazioni tecniche. Anomalie, incertezze e verifiche manuali restano.
+   Le note complete di propose() restano invariate nel foglio «Dettaglio note». Esiti e controlli non cambiano.
+   Famiglie non coperte o dati non disponibili: xlNote() sulla nota originale. */
+const xlJ=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a[0]||'';
+const xlCn=s=>String(s.who||'').replace(/\s*\(.*$/,'').trim();
+const xlIdf=s=>{const n=xlCn(s);return!!n&&n!=='?'&&n!=='firmatario non identificato'};
+const xlPl=(n,s,p)=>n+' '+(n===1?s:p);
+const xlCap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const xlS=l=>/^Scheda \d+$/.test(l)?'S'+l.slice(7):l;
+const XL_LIM='certificato, revoca e catena non verificati';
+function xlFacts(){
+ const cup=up($('#cup').value),RD=rupDecl(),ds=dnshState(),C=dnshCount();
+ return{cup,rup:rupOf(cup),dr:RD.dr,ds,C,comp:dnshComp(ds,C),te:teCheck(),F:id=>live().filter(x=>x.tipo===id&&x.state!=='errore')};
+}
+/* integrità delle firme di un insieme di file: anomalie per file, limite del controllo sempre esplicito */
+function xlInteg(F,one){
+ const o=[],sg=x=>x.sigs.filter(s=>s.kind!=='Marca temporale'),all=F.flatMap(sg),cw=w=>String(w).replace(/^impronta diversa:\s*/,'').replace(/:\s*integrità non verificabile qui$/,'');if(!all.length)return'';
+ for(const x of F){const k=sg(x).filter(s=>s.ok===false),n=sg(x).filter(s=>s.ok!==true&&s.ok!==false),f=one?'':' in '+short(x.name);
+  if(k.length)o.push('impronta diversa'+f+' ('+[...new Set(k.map(s=>cw(s.why)))].join('; ')+')');
+  if(n.length)o.push('integrità non determinabile'+f+' ('+[...new Set(n.map(s=>cw(s.why||'motivo non indicato')))].join('; ')+')')}
+ const ok=all.filter(s=>s.ok===true).length;
+ return xlCap([...o,ok?(o.length?'altre impronte coincidenti':ok===1?'impronta coincidente':'impronte coincidenti'):''].filter(Boolean).join('; '))+'; '+XL_LIM+'.';
+}
+/* firme di un documento (tutti i file insieme, come in propose) */
+function xlFirma(d,e,raw,X){
+ if(e==='✓'&&!raw)return'';
+ const F=X.F(d.id),txt=F.filter(x=>!x.scan),sigs=F.flatMap(x=>x.sigs).filter(s=>s.kind!=='Marca temporale'),need=EXP[d.id]||1,rup=X.rup,dr=X.dr;
+ const signers=[...new Set(sigs.filter(s=>s.ok!==false).map(s=>s.who))],nm=[...new Set(signers.map(w=>xlIdf({who:w})?xlCn({who:w}):'firmatario non identificato'))];
+ const wantRup=/\bRUP\b/.test(d.fir)&&!!rup,rupSig=wantRup&&F.some(x=>sigMatch(rup,x)),rupTxt=wantRup&&txt.some(x=>nameIn(rup,toks(x))),rdSig=wantRup&&!rupSig&&!!dr&&F.some(x=>sigMatch(dr,x));
+ const kinds=[...new Set(sigs.map(s=>s.kind))].join('/'),o=[];
+ /* attestazioni di conflitto: esiti sul RUP già decisi da propose() */
+ if(/^Manca l'attestazione del RUP /.test(raw))return'Manca l\'attestazione del RUP in elenco ('+rup+').';
+ if(/^Più dichiaranti si qualificano come RUP/.test(raw))return'Più dichiaranti si qualificano come RUP; manca l\'attestazione del RUP in elenco. Verifica manuale.';
+ if(/^Attestazione resa dal RUP dichiarato /.test(raw))o.push('Attestazione resa dal RUP dichiarato ('+dr+'), diverso dal RUP in elenco: da verificare.');
+ const bad=sigs.filter(s=>s.ok===false);
+ if(!sigs.length){o.push(d.id==='tea'?'Nessuna firma digitale: verificare la firma autografa del dichiarante.':'Nessuna firma digitale: verificare firma autografa e documento d\'identità.');}
+ else{
+  if(bad.length){o.push('Firma non valida ('+xlJ([...new Set(bad.map(xlCn))])+'): '+bad[0].why+'.');if(signers.length)o.push('Altre firme: '+xlJ(nm)+'.')}
+  else if(wantRup&&!rupSig&&!rupTxt&&!rdSig&&!bad.length){o.push('Firmato da '+xlJ(nm)+': non è il RUP in elenco ('+rup+')'+(dr?' né il RUP dichiarato ('+dr+')':'')+'. Verificare il RUP o far firmare il documento.');o.push(xlInteg(F,F.length===1))}
+  else if(rdSig&&d.fir==='RUP'){o.push('Firmato dal RUP dichiarato ('+dr+'), diverso dal RUP in elenco: discrepanza da verificare.');o.push(xlInteg(F,F.length===1))}
+  else{
+   const n=signers.length;
+   /* nominativi solo se il RUP richiesto non è tra i firmatari o se un firmatario non è identificato (restano nel Dettaglio note) */
+   const who=wantRup&&!rupSig&&!o.length?': '+xlJ(nm):nm.includes('firmatario non identificato')?' (di cui con firmatario non identificato: '+signers.filter(w=>!xlIdf({who:w})).length+')':'';
+   const per=F.map(x=>x.sigs.filter(s=>s.kind!=='Marca temporale'&&s.ok!==false).length);
+   if(d.id!=='tea')o.push(F.length>1&&n>=need?(per.every(c=>c===per[0])?xlPl(per[0],'firma','firme')+' '+kinds+' in ciascuno dei '+F.length+' documenti':'Firme '+kinds+' per documento: '+per.join(', '))+who+'.':(n<need?xlPl(n,'firma','firme')+' '+kinds+' su '+need+' attese':xlPl(n,'firma','firme')+' '+kinds)+who+'.');
+   o.push(xlInteg(F,F.length===1));
+   if(wantRup&&!o.some(x=>x.startsWith('Attestazione resa')))o.push(rupSig?'RUP in elenco tra i firmatari'+(n>1?'; altri ruoli da verificare.':'.'):rdSig?'Discrepanza RUP da verificare (firma del RUP dichiarato).':'RUP in elenco citato nel testo ma non tra i firmatari digitali: da verificare.');
+   else if(d.id!=='tea')o.push('Ruoli da verificare.');
+  }
+ }
+ /* attestazioni TE/RL: abbinamento dichiarante/firmatario per attestazione */
+ if(d.id==='tea'&&X.te.A){const A=X.te.A.filter(a=>a.st==='ok'&&a.sig&&!/^nessuna firma digitale/.test(a.sig)),one=X.te.A.length===1;
+  const okA=A.filter(a=>/^firmatario corrispondente al dichiarante /.test(a.sig)),ko=A.filter(a=>!okA.includes(a));
+  o.unshift(...ko.map(a=>(one?'':a.f+': ')+xlCap(a.sig)+'.'));
+  if(okA.length)o.unshift(okA.length===1?'Firma digitale del dichiarante.':'Firme digitali dei rispettivi dichiaranti.');
+}
+ return o.filter(Boolean).join(' ');
+}
+/* firme delle checklist DNSH: per file, senza sommare tra checklist */
+/* file DNSH indicato dalle schede che contiene (nome file solo se la scheda è in più file o non è identificata) */
+function xlDncLbl(X,f){const L=X.C.list.filter(x=>x.files.has(f));return!L.length||L.some(x=>x.files.size>1||!x.num)?(L.length?L.map(x=>xlS(x.lbl)).join(', ')+' ('+f+')':f):L.map(x=>xlS(x.lbl)).join(', ')}
+function xlFirmaDnc(e,raw,X){
+ const F=X.F('dnc'),need=EXP.dnc||1,rup=X.rup,dr=X.dr,one=F.length===1;
+ const sameP=(n,s)=>!!n&&xlIdf(s)&&nameIn(n,new Set(nrm(xlCn(s))));
+ const D=F.map(x=>{const sg=x.sigs.filter(s=>s.kind!=='Marca temporale'),nm=[...new Set(sg.filter(xlIdf).map(xlCn))],un=sg.filter(s=>!xlIdf(s)).length;
+  const t=!sg.length?(x.sigChk||x.chk||x.state!=='letto'?'verifica della firma digitale non eseguibile':one?'nessuna firma digitale':'nessuna firma digitale, verificare firma autografa'):xlPl(sg.length,'firma','firme')+' '+[...new Set(sg.map(s=>s.kind))].join('/')+(sg.length<need?' su '+need+' attese':'')+(un?', '+xlPl(un,'firma','firme')+' con firmatario non identificato':'');
+  return{x,f:xlDncLbl(X,short(x.name)),sg,t,rup:sg.some(s=>sameP(rup,s)),rd:!!dr&&sg.some(s=>sameP(dr,s))}});
+ const o=[],G=new Map;for(const y of D)G.set(y.t,[...(G.get(y.t)||[]),y.f]);
+ if(one)o.push(xlCap(D[0].t)+'.');
+ else if(G.size===1)o.push('In ciascuno dei '+F.length+' file: '+D[0].t+'.');
+ else o.push([...G].map(([t,fs])=>fs.join('; ')+': '+t).join('. ')+'.');
+ const signed=D.filter(y=>y.sg.length);
+ if(one&&!D[0].sg.length)o.push('Verificare firma autografa e documento d\'identità.');
+ if(signed.length){o.push(xlInteg(signed.map(y=>y.x),one));
+  if(!rup)o.push('RUP in elenco non disponibile: da verificare.');
+  else{const no=signed.filter(y=>!y.rup);
+   if(!no.length)o.push('RUP in elenco tra i firmatari.');
+   else if(no.every(y=>y.rd))o.push('Firma del RUP dichiarato, diverso dal RUP in elenco: discrepanza da verificare.');
+   else{const w=[...new Set(no.flatMap(y=>y.sg.filter(xlIdf).map(xlCn)))];o.push('RUP in elenco non tra i firmatari'+(no.length===signed.length?'':' di '+no.map(y=>y.f).join('; '))+(w.length?' (firmato da '+xlJ(w)+')':'')+': da verificare.')}}
+  o.push('Ruolo OE da verificare.')}
+ if(e==='✗'&&!D.some(y=>y.sg.some(s=>s.ok===false))){const i=o.findIndex(x=>/^RUP in elenco non tra i firmatari.*: da verificare\.$/.test(x));if(i>=0)o[i]=o[i].replace(/: da verificare\.$/,': verificare il RUP o far firmare il documento.');else o.push('Verificare il RUP o far firmare il documento.')}
+ return o.join(' ');
+}
+/* CUP/CIG delle checklist DNSH: nota di categoria + file con anomalie, raggruppati per tipo di anomalia */
+function xlCodeDnc(id,e,raw,X){
+ const k=id.split('.')[1],first=xlNote(id,e,raw.split('\n')[0]);
+ if(!/\nDettaglio CUP\/CIG per file:/.test(raw))return first;
+ const F=X.F('dnc'),cup=X.cup,cig=up($('#cig').value),G=new Map,add=(t,f)=>G.set(t,[...(G.get(t)||[]),f]);
+ for(const x of F){const f=short(x.name);if(x.scan||x.state!=='letto'){add('CUP/CIG non verificabili (scansione o file non leggibile)',f);continue}
+  for(const[K,V,L]of[['CUP',cup,found(x).cup],['CIG',cig,found(x).cig]]){if(!V)continue;const ot=L.filter(c=>c!==V);
+   if(has(x,V)){if(ot.length)add(K+' anche '+ot.join(', ')+' (da verificare)',f)}else add(ot.length?K+' diverso ('+ot.join(', ')+')':K+' non rilevato',f)}}
+ return[first,...[...G].map(([t,fs])=>xlCap(t)+': '+fs.join(', ')+'.')].filter(Boolean).join(' ');
+}
+/* presenza delle checklist DNSH: schede e file; l'esito DNSH è nella riga della Dichiarazione */
+function xlDncPres(e,raw,X){
+ const C=X.C,ds=X.ds;if(!C.nF)return null;
+ const num=C.list.filter(x=>x.num).map(x=>String(x.num)),oth=C.list.filter(x=>!x.num).map(x=>x.lbl),o=[];
+ if(ds.st==='ASSENTE')o.push('Completezza e compilazione da verificare dopo l\'integrazione della Dichiarazione DNSH.');
+ const ids=[num.length?(num.length>1?'Schede ':'Scheda ')+xlJ(num):'',...oth].filter(Boolean).join('; ');
+ if(ids)o.push(ids+' in '+(C.nF===1?'un unico file':C.nF+' file')+'.');
+ else o.push('Checklist DNSH in '+(C.nF===1?'un file':C.nF+' file')+': scheda non identificata.');
+ if(C.dup.length)o.push(C.dup.map(x=>xlS(x.lbl)+' presente in '+x.files.size+' file').join('; ')+'.');
+ if(C.nid.length)o.push('Schede non identificate: '+C.nid.join('; ')+'. Verifica manuale.');
+ if(C.amb.length)o.push('Ambiguità: '+C.amb.join('; ')+'. Verifica manuale.');
+ return o.join(' ');
+}
+/* compilazione preliminare: occorrenze per scheda (mai sommate), anomalie, limite del controllo */
+function xlDncComp(e,raw,X){
+ const R0=X.comp;if(!/^Compilazione preliminare:/.test(raw)||!R0||!R0.length)return null;
+ const R=[];for(const x of R0){const q=R.find(y=>y.lbl===x.lbl&&y.lbl!=='scheda non identificata'&&y.ans===x.ans&&y.e===x.e&&y.why===x.why);if(q)q.n++;else R.push({...x,n:1})}
+ const dupL=new Set(R.map(x=>x.lbl).filter((l,i,a)=>a.indexOf(l)!==i)),lb=x=>x.lbl==='scheda non identificata'?'scheda non identificata ('+x.f+')':xlS(x.lbl)+(x.n>1?' ('+x.n+' file)':dupL.has(x.lbl)?' ('+x.f+')':'');
+ const cnt=R.filter(x=>x.ans&&x.ans!=='nessuna'),onlyNA=cnt.every(x=>/^\d+ Non applicabile$/.test(x.ans)),o=[];
+ if(cnt.length)o.push((onlyNA?'Occorrenze NA: ':'Occorrenze: ')+cnt.map(x=>lb(x)+': '+(onlyNA?x.ans.replace(/ Non applicabile$/,''):x.ans.replace(/Non applicabile/g,'NA'))+(x.n>1?' in ciascuno':'')+(/casella selezionata/.test(x.why)?' (casella)':'')).join('; ')+'.');
+ const inc=R.filter(x=>x.e==='POSSIBILE_INCOERENZA');if(inc.length)o.push('Possibile incoerenza (Sì/No con DNSH non applicabile): '+inc.map(lb).join(', ')+'.');
+ const rs=x=>{const w=x.why.replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g,'').trim();return/scheda non identificata$/.test(w)?(x.lbl==='scheda non identificata'?'':'scheda non identificata'):/nessuna risposta individuata/.test(w)?'nessuna risposta rilevata':/non interpretabili/.test(w)?'risposte non interpretabili':/nessuna risposta Sì\/No/.test(w)?'nessuna risposta Sì/No':w};
+ const dv=R.filter(x=>x.e==='DA_VERIFICARE');if(dv.length){const G=new Map;for(const x of dv){const r=rs(x),l=x.lbl==='scheda non identificata'&&cnt.includes(x)?'#u':lb(x);G.set(r,[...(G.get(r)||[]),l])}
+  for(const[r,l]of G){const u=l.filter(z=>z==='#u').length;if(u)G.set(r,[...l.filter(z=>z!=='#u'),xlPl(u,'scheda non identificata','schede non identificate')])}o.push('Da verificare: '+[...G].map(([r,l])=>l.join(', ')+(r?' ('+r+')':'')).join('; ')+'.')}
+ const ne=R.filter(x=>x.e==='NON_ESEGUIBILE');if(ne.length)o.push('Non eseguibile: '+ne.map(x=>x.f+' ('+x.why+')').join('; ')+'.');
+ o.push(X.ds.st==='APPLICABILE'?'Righe da verificare; conformità non attestata.':'Righe e motivazioni da verificare; conformità non attestata.');
+ return o.join(' ');
+}
+/* completezza, motivazione e compilazione sospese o non automatiche: stato operativo; il dettaglio resta nella nota originale */
+function xlDncAlt(id,e,raw,X){let m;
+ if((m=raw.match(/^Verifica della compilazione non eseguita: (dichiarazioni DNSH discordanti|esito DNSH non determinabile) \(/)))return'Sospesa: '+m[1]+'. Verifica manuale.';
+ if((m=raw.match(/^Controllo della compilazione sospeso: esito DNSH non determinato \(([^)]*)\)/)))return'Sospeso: esito DNSH non determinato ('+m[1]+').';
+ if((m=raw.match(/^Giudizio sulla completezza sospeso: verificare la Dichiarazione DNSH \((.+)\)$/)))return'Sospeso: '+(m[1]==='assente'?'Dichiarazione DNSH assente':m[1])+'.';
+ if(/^Completezza non determinabile automaticamente: le schede richieste non sono ricavabili/.test(raw))return'Schede pertinenti non ricavabili in automatico: verifica manuale.';
+ if(id==='dnc.namot'){const it=raw.split('; ');if(it.length&&it.every(x=>XL_NAM.test(x))){const G=new Map;for(const x of it){const[,f,w]=x.match(XL_NAM);G.set(w,[...(G.get(w)||[]),xlDncLbl(X,f)])}
+  return X.F('dnc').length===1&&it.length===1?xlCap(XL_NAMW[it[0].match(XL_NAM)[2]])+'.':[...G].map(([w,fs])=>fs.join('; ')+': '+XL_NAMW[w]).join('. ')+'.'}}
+ return null;
+}
+/* dichiarazione DNSH: esito dichiarato, fonte, incertezze */
+function xlDna(e,raw,X){
+ const ds=X.ds,why=s=>String(s||'').replace(/opzioni di applicabilità\/non applicabilità presenti ma nessuna selezionata/g,'nessuna opzione selezionata').replace(/risultano selezionate sia l'applicabilità sia la non applicabilità/g,'selezionate entrambe le opzioni').replace(/nessuna dichiarazione esplicita di applicabilità o non applicabilità del principio/g,'nessuna dichiarazione esplicita').replace(/documento scansionato: testo non leggibile/g,'scansione non leggibile'),D=ds.decl.length===1,w=s=>D?why(s).replace(/^[^:]+: /,''):why(s);
+ if(ds.st==='ASSENTE')return'Dichiarazione DNSH non rilevata: richiederne l\'integrazione.'+(ds.mn?' Indicazione manuale «non applicabile» non utilizzata.':'');
+ const pend=ds.pend?' Altre dichiarazioni da verificare a mano ('+why(ds.pend.replace(/^altre dichiarazioni da verificare a mano: /,''))+').':'';
+ const pre=/^Dichiarazione DNSH presente ma non leggibile/.test(raw)?'Dichiarazione DNSH non leggibile: verificare a mano l\'esito. ':'';
+ if(ds.st==='NON_APPLICABILE'||ds.st==='APPLICABILE'){const L=ds.st==='APPLICABILE'?'applicabile':'non applicabile';
+  if(ds.src==='indicazione manuale dell\'operatore')return pre+'DNSH non applicabile per indicazione manuale; dalla dichiarazione l\'esito non è determinabile ('+w(ds.mn.replace(/^.*?non è determinabile \(/,'').replace(/\)$/,''))+').'+pend;
+  return pre+'DNSH '+L+', come da dichiarazione'+(/casella selezionata/.test(ds.src)&&!/dichiarazione testuale/.test(ds.src)?' (casella selezionata)':/titolo del documento/.test(ds.src)&&!/dichiarazione testuale|casella/.test(ds.src)?' (dal solo titolo)':'')+(ds.mn?'; indicazione manuale coerente':'')+'.'+pend}
+ if(ds.st==='DISCORDANTE')return pre+(ds.man&&/indicata a mano/.test(ds.why)?'Dichiarazione DNSH applicabile, ma indicata a mano la non applicabilità':'Dichiarazioni DNSH discordanti ('+why(ds.why).replace(/ \((?:dichiarazione testuale|casella selezionata|titolo del documento)\)/g,'')+')')+'. Verifica manuale.';
+ if(ds.st==='AMBIGUO')return pre+'Esito DNSH non determinabile: '+w(ds.why)+'. Verifica manuale.';
+ if(ds.st==='ILLEGGIBILE')return pre?pre.trim():'Dichiarazione DNSH illeggibile ('+w(ds.why)+'): verificare a mano l\'esito.';
+ return null;
+}
+const XL_TEW=[[/^scelta delle opzioni non leggibile.*/,'opzioni non leggibili: nominativi da verificare'],[/^opzioni incompatibili selezionate.*/,'opzioni incompatibili: qualità di TE del dichiarante non attribuita'],[/^struttura delle opzioni non riconosciuta.*/,'struttura delle opzioni non riconosciuta: nominativi da verificare'],[/^nominativi compilati in un'opzione non selezionata.*/,'nominativi in un\'opzione non selezionata non considerati'],[/^nessun TE individuabile.*/,'']];
+const xlTeW=a=>a.map(w=>{for(const[re,s]of XL_TEW)if(re.test(w))return s;return w}).filter(Boolean);
+/* Comunicazione sulla titolarità effettiva */
+function xlTes(e,raw,X){
+ const C=X.te.C;if(!C||!C.length)return null;const one=C.length===1;
+ return C.map(c=>{const p=one?'':c.f+': ';
+  if(c.st==='illeggibile')return p+'Comunicazione illeggibile: TE non estratti. Verifica manuale.';
+  const w=xlTeW(c.why),sel=w.some(x=>/nessuna opzione selezionata|opzioni non leggibili/.test(x));
+  if(c.st==='insufficiente')return p+'TE non individuabile.'+(sel?' Opzione non selezionata o non leggibile.':'')+(w.filter(x=>!/nessuna opzione selezionata/.test(x)).length?' '+xlCap(w.filter(x=>!/nessuna opzione selezionata/.test(x)).join('; '))+'.':'')+(c.ko?' CIG diverso: pertinenza da verificare.':'');
+  const allU=c.te.length>1&&c.te.every(t=>t.unc),w2=sel?['opzione non selezionata o non leggibile: nominativi da verificare',...w.filter(x=>!/opzioni non leggibili|nessuna opzione selezionata|^criterio non determinabile$/i.test(x))]:w;
+  return p+'TE: '+(allU?xlJ(c.te.map(t=>t.n))+' (incerti)':xlJ(c.te.map(t=>t.n+(t.unc?' (incerto)':''))))+'.'+(w2.length?' '+xlCap(w2.join('; '))+'.':'')+(c.ko?' CIG diverso: pertinenza da verificare.':c.cn?' Riporta anche un altro CIG.':'')}).join(' ');
+}
+/* attestazioni TE/RL: ogni nominativo una volta, con qualità dichiarata ed esito del confronto */
+const XL_TEC={cf:'riscontrato nella Comunicazione',nome:'riscontrato nella Comunicazione',no:'non presente nella Comunicazione (divergenza da verificare)',parz:'nominativo parziale, da verificare',cfko:'stesso nominativo ma CF diverso: da verificare',te:'risulta TE nella Comunicazione',notte:'non TE secondo la Comunicazione'};
+function xlTea(e,raw,X){
+ const A=X.te.A;if(!A||!A.length)return null;const one=A.length===1;
+ return A.map(a=>{const p=one?'':a.f+': ';if(a.st==='illeggibile')return p+'Attestazione illeggibile: dati non estratti.';
+  const qn=q=>q==='titolare effettivo'?'TE':q==='rappresentante legale'?'RL':q||'qualità non determinabile',cm=n=>(a.cmp||[]).find(c=>c.n===n);
+  const it=a.decl.map(x=>x.n+' ('+qn(x.q)+')'+(cm(x.n)?': '+XL_TEC[cm(x.n).r]:''));
+  for(const t of a.te)if(!a.decl.some(x=>x.n===t.n))it.push(t.n+' (TE indicato'+(t.unc?', incerto':'')+')'+(cm(t.n)?': '+XL_TEC[cm(t.n).r]:''));
+  let s=p+(it.length?xlCap(it.join('; ')):'Dichiarante non leggibile')+(a.te.length?'.':'; nessun TE esplicito nell\'attestazione.');
+  if(a.cmpSt==='diffop')s+=' Operatore diverso dalla Comunicazione: non confrontata.';
+  else if(a.cmpSt==='nomatch')s+=' Operatore non abbinabile alla Comunicazione: da verificare.';
+  else if(a.cmpSt==='secondary')s+=' Fonte secondaria, Comunicazione '+(X.te.Cd?'con CIG diverso':X.te.nC?'non utilizzabile':'assente')+'.';
+  if(a.cn)s+=a.ko?' CIG diverso: pertinenza da verificare.':' Riporta anche un altro CIG.';
+  return s}).join(' ');
+}
+/* titolari effettivi nelle dichiarazioni RUP/DEC */
+const XL_TER1={citato:'citato',nc:'non citato nella sezione TE',ncu:'non citato (fonte non certa)',omo:'omonimia tra TE, da verificare',opnv:'citato, operatore non verificabile',parz:'citato con nominativo parziale, da verificare',unv:'non trovato; operatori della sezione non verificabili',ctx:'contesto diverso, non confrontato'};
+const XL_TER={citato:'citati',nc:'non citati nella sezione TE',ncu:'non citati (fonte non certa)',omo:'omonimia tra TE, da verificare',opnv:'citati, operatore non verificabile',parz:'citati con nominativo parziale, da verificare',unv:'non trovati; operatori della sezione non verificabili',ctx:'contesto diverso, non confrontati'};
+function xlCoiTe(e,raw,X){
+ const T=X.te,KD=T.KD;if(!KD)return null;
+ if(!T.R.length)return raw?'TE non ricavabili ('+T.why0+(T.tea.length?'; nessun TE esplicito nelle attestazioni':'')+'): confronto con le dichiarazioni RUP/DEC a mano.':null;
+ const ok=KD.filter(k=>k.st==='ok'),n=ok.length,o=[],so=[],unc=new Set;
+ const names=[...new Set(ok.flatMap(k=>k.res.map(r=>r.n)))],G=new Map;
+ for(const nm of names){const v=ok.map(k=>{const r=k.res.find(r=>r.n===nm);if(r&&r.unc)unc.add(r.inc||'');return r?r.r:'-'});const uni=v.every(x=>x===v[0]);
+  const key=uni?v[0]+'|*':v.map((x,i)=>ok[i].f+':'+x).join('|');G.set(key,[...(G.get(key)||[]),nm])}
+ const where=n===1?'':n===2?' in entrambe le dichiarazioni':' in tutte le '+n+' dichiarazioni';
+ for(const[k,ns]of G){const[r,all]=k.split('|');if(all==='*')o.push(xlJ(ns)+' '+(ns.length===1?XL_TER1:XL_TER)[r]+where);
+  else{const P=k.split('|').map(z=>z.split(':')),cit=P.filter(z=>z[1]==='citato'),nc=P.filter(z=>/^(nc|ncu)$/.test(z[1]));
+   if(cit.length&&cit.length+nc.length===P.length)so.push(xlJ(ns)+' ('+cit.map(z=>z[0]).join(', ')+')');
+   else o.push(xlJ(ns)+': '+P.map(([f,rr])=>(XL_TER1[rr]||'assente')+' in '+f).join('; '))}}
+ if(so.length)o.push('citati solo in parte delle dichiarazioni: '+so.join('; '));
+ const s=[o.length?xlCap(o.join('; '))+'.':''];
+ const ex=[...new Set(ok.flatMap(k=>k.ex))];if(ex.length)s.push('Presente anche '+xlJ(ex)+(ok.every(k=>ex.every(x=>k.ex.includes(x)))?'':' (non in tutte le dichiarazioni)')+'.');
+ for(const k of KD.filter(k=>k.st!=='ok'))s.push(k.f+': '+(k.st==='scan'?'illeggibile, non confrontata':k.st==='nosec'?'sezione TE non individuata, da verificare':'sezione TE senza nominativi leggibili, da verificare')+'.');
+ const pk=KD.filter(k=>k.pk);if(pk.length)s.push(pk.map(k=>k.f).join(', ')+': CIG diverso, confronto non conclusivo.');
+ if(!T.prim)s.push('Fonte TE secondaria ('+T.why0+'): esito da verificare.');
+ else if(unc.size)s.push('Fonte TE da verificare'+([...unc].filter(Boolean).length?' (pertinenza di '+[...unc].filter(Boolean).join(', ')+')':'')+'.');
+ if(T.prim&&T.C.some(c=>c.st!=='ok'||c.ko))s.push('Alcune Comunicazioni non utilizzabili.');
+ if(e==='✓'&&!ex.length&&s.length===1)return'';
+ return s.filter(Boolean).join(' ');
+}
+/* nota operativa: generatore strutturato per famiglia, altrimenti xlNote sulla nota originale; s = generata da dati strutturati */
+function xlBrief(id,e,raw,X,ctx){
+ const[di,k]=id.split('.'),d=CL.docs.find(x=>x.id===di);let b=null;
+ try{
+  if(k==='firma'&&di==='dnc'&&raw)b=xlFirmaDnc(e,raw,X);
+  else if(k==='firma'&&(raw||e))b=xlFirma(d,e,raw,X);
+  else if(di==='dnc'&&(k==='cup'||k==='cig')&&raw)b=xlCodeDnc(id,e,raw,X);
+  else if(id==='dnc.pres'&&raw)b=xlDncPres(e,raw,X);
+  else if(id==='dnc.comp'&&raw)b=xlDncComp(e,raw,X)??xlDncAlt(id,e,raw,X);
+  else if(id==='dnc.nsch'&&e==='✓')b='';
+  else if(/^dnc\.(nsch|namot|comp)$/.test(id)&&raw&&(b=xlDncAlt(id,e,raw,X))!==null);
+  else if(id==='dna.pres'&&raw&&/Esito DNSH: |Dichiarazione di applicabilità\/non applicabilità del principio DNSH non rilevata|Dichiarazione DNSH presente ma non leggibile/.test(raw))b=xlDna(e,raw,X);
+  else if(id==='tes.pres'&&raw&&e!=='✗')b=xlTes(e,raw,X);
+  else if(id==='tea.pres'&&raw&&e!=='✗')b=xlTea(e,raw,X);
+  else if(id==='coi.te'&&raw)b=xlCoiTe(e,raw,X);
+ }catch(err){console.warn('xlBrief: nota sintetica non generata per '+id,err);b=null}
+ return b===null||b===undefined?{n:xlNote(id,e,raw,ctx),s:false}:{n:b,s:true};
+}
 function sheetXml(cup,rs){
  const r=rs[0],C={},H={},M=[],put=(a,b,v,s)=>{(C[a]=C[a]||{})[b]={v,s}},span=(a,b,c,d)=>M.push([a,b,c,d]),LAST=8,W=[29.4,22.1,35.2,39.2,32.4,19,25,60];
  const lines=(t,w)=>String(t||'').split('\n').reduce((s,l)=>s+est(l.length,w),0);
@@ -1597,8 +1817,9 @@ function sheetCumXml(cup,rs){
    put(row,5,XL_LAB[k]||'- '+CL.checks[k],gold?32:pr?34:33);
    rs.forEach((r,j)=>{const off=k!=='pres'&&['✗','NA'].includes(r.vals[d.id+'.pres']||''),v=off?'–':(r.vals[id]||''),mar=v in XL_MAR;
     (mar?fM:fA).push(colL(F0+j)+row);put(row,F0+j,mar?XL_MAR[v]:v,v in XL_EST?XL_EST[v]+o:(gold?40:pr?39:38))});
-   /* CIG con nota identica (originale e sintetica) raggruppati in una riga con l'elenco esplicito dei CIG; nessun conteggio sommato */
-   const g=[];for(const r of rs)if(r.notes[id]){const k=(r.nraw?r.nraw[id]:'')+'\u0000'+r.notes[id],q=g.find(x=>x.k===k);if(q)q.c.push(r.cig);else g.push({k,c:[r.cig],n:r.notes[id]})}
+   /* CIG con la stessa nota operativa (stesse anomalie, valori, conteggi, incertezze e verifiche) raggruppati con l'elenco esplicito dei CIG,
+      anche se i file differiscono; associazioni a CIG e documenti nel foglio «Dettaglio note». Nessun conteggio sommato */
+   const g=[];for(const r of rs)if(r.notes[id]){const q=g.find(x=>x.n===r.notes[id]);if(q)q.c.push(r.cig);else g.push({c:[r.cig],n:r.notes[id]})}
    const nt=g.map(q=>'CIG '+q.c.join(', ')+': '+q.n).join('\n');
    put(row,NC,nt,gold?47:pr?46:45);put(row,IC,'',gold?44:pr?43:42);
    H[row]=Math.max(15,12*Math.max(lines(XL_LAB[k]||CL.checks[k],30),lines(nt,64))+4);row++}
@@ -1633,14 +1854,25 @@ function refXml(){
   H[r]=Math.max(30,12*Math.max(est(d.n.length,40),est((d.fmt||'').length,26),(d.fon||'').split('\n').reduce((s,l)=>s+est(l.length,44),0),d.ck.length)+6)});
  return cellsXml(C,H,M,[5,40,26,28,46,34],{fitH:0});
 }
+/* foglio «Dettaglio note»: note originali di propose(), non alterate, solo dove aggiungono informazioni alla nota operativa */
+function detXml(rows){
+ const C={},H={},put=(a,b,v,s)=>{(C[a]=C[a]||{})[b]={v,s}},lines=(t,w)=>String(t||'').split('\n').reduce((s,l)=>s+est(l.length,w),0);
+ ['CIG','Documento','Controllo','Esito','Dettaglio diagnostico'].forEach((h,j)=>put(1,j+1,h,26));H[1]=24;let row=2;
+ for(const r of rows)for(const it of ITEMS){if(!(r.ndet||{})[it.id])continue;const[di,k]=it.id.split('.'),d=it.d,off=k!=='pres'&&['✗','NA'].includes(r.vals[di+'.pres']||''),lab=(XL_LAB[k]||'- '+CL.checks[k]).replace(/^- /,'');
+  put(row,1,r.cig||'non indicato',6);put(row,2,d.n,6);put(row,3,lab,6);put(row,4,off?'–':(r.vals[it.id]||''),8);put(row,5,r.nraw[it.id],6);
+  H[row]=Math.max(15,12*Math.max(lines(d.n,34),lines(lab,26),lines(r.nraw[it.id],100))+4);row++}
+ if(row===2){put(2,1,'Nessun dettaglio aggiuntivo: le note della checklist riportano tutte le informazioni.',6);for(let c=2;c<=5;c++)put(2,c,'',6);row=3}
+ return{xml:cellsXml(C,H,row===3&&!rows.some(r=>Object.keys(r.ndet||{}).length)?[[2,1,2,5]]:[],[14,40,30,8,110],{pane:1,af:'A1:E'+(row-1),fitH:0}),n:row-1};
+}
 async function buildXlsx(groups,sx=sheetXml){
  const z=new JSZip(),names=[];
  const nm=s=>{let n=s.replace(/[\\/?*[\]:]/g,'').slice(0,31);let k=1;while(names.includes(n))n=n.slice(0,28)+'_'+(k++);names.push(n);return n};
  for(const[cup,rs]of groups)for(const r of rs){nm(cup+(r.cig?' '+r.cig:''));z.file(`xl/worksheets/sheet${names.length}.xml`,sx(cup,[r]))}
- nm('Riferimenti');z.file(`xl/worksheets/sheet${names.length}.xml`,refXml());
+ const nCk=names.length;nm('Riferimenti');z.file(`xl/worksheets/sheet${names.length}.xml`,refXml());
+ const det=detXml(groups.flatMap(([c,rs])=>rs).flatMap(r=>Array.isArray(r)?r:[r]));nm('Dettaglio note');z.file(`xl/worksheets/sheet${names.length}.xml`,det.xml);
  z.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${names.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`);
  z.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
- z.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${xe(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>${names.length>1?'<definedNames>'+names.slice(0,-1).map((n,i)=>`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${xe(n.replace(/'/g,"''"))}'!$1:$2</definedName>`).join('')+'</definedNames>':''}</workbook>`);
+ z.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${xe(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><definedNames>${names.slice(0,nCk).map((n,i)=>`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${xe(n.replace(/'/g,"''"))}'!$1:$2</definedName>`).join('')}<definedName name="_xlnm._FilterDatabase" localSheetId="${names.length-1}" hidden="1">'Dettaglio note'!$A$1:$E$${det.n}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="${names.length-1}">'Dettaglio note'!$1:$1</definedName></definedNames></workbook>`);
  z.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${names.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
  z.file('xl/styles.xml',STY);
  return z.generateAsync({type:(typeof window==='undefined'?'nodebuffer':'blob'),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
@@ -1653,9 +1885,11 @@ async function curRow(){
  await dnshPosLoad();
  const{P}=propose(),vals={},nraw={},notes={};
  for(const it of ITEMS){const p=P[it.id];vals[it.id]=p?p.e:'';nraw[it.id]=p?p.n:''}
- /* note dell'Excel: forma sintetica sulla copia; le note originali restano in nraw (confronto nel cumulativo) */
- for(const it of ITEMS)notes[it.id]=xlNote(it.id,vals[it.id],nraw[it.id],nraw);
- verify();return{asst:$('#asst').value.trim(),cup,tit:AR()[cup]?.[1]||'',linea:AR()[cup]?.[4]||'',rup:rupOf(cup),ver:VER,pda:'',cig,ogg:$('#ogg').value.trim(),vals,notes,nraw,data:new Date().toLocaleDateString('it-IT')};
+ /* note dell'Excel: nota operativa breve dai dati strutturati (xlBrief) o, nei casi residui, xlNote; originali in nraw.
+    ndet: righe in cui la nota originale aggiunge informazioni alla nota operativa (foglio «Dettaglio note») */
+ const X=xlFacts(),ndet={};
+ for(const it of ITEMS){const b=xlBrief(it.id,vals[it.id],nraw[it.id],X,nraw);notes[it.id]=b.n;if(b.s&&nraw[it.id]&&nraw[it.id]!==b.n)ndet[it.id]=1}
+ verify();return{asst:$('#asst').value.trim(),cup,tit:AR()[cup]?.[1]||'',linea:AR()[cup]?.[4]||'',rup:rupOf(cup),ver:VER,pda:'',cig,ogg:$('#ogg').value.trim(),vals,notes,nraw,ndet,data:new Date().toLocaleDateString('it-IT')};
 }
 $('#dl').onclick=async()=>{TB++;try{
  const cup=up($('#cup').value),cig=up($('#cig').value);
