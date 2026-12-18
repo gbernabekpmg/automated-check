@@ -717,15 +717,15 @@ const SCH_HD=/^[\s\W]*(?:(?:allegato\s+[\w.]+|check\W?list(?:\s+dnsh)?|lista\s+d
 const schNm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,80);
 const schCmp=(a,b)=>{a=schNm(a);b=schNm(b);if(!a||!b||a.startsWith(b)||b.startsWith(a))return true;const A=a.split(' ').filter(w=>w.length>2),B=new Set(b.split(' ').filter(w=>w.length>2));return A.length&&B.size&&A.filter(w=>B.has(w)).length/Math.min(A.length,B.size)>=0.6};
 function dnshSchede(text){
- const k=[],amb=[],N='(?:n\\s*[.°º]?|nr\\.?|numero)?\\s*',sec=[{key:null,head:false,t:[]}];
- for(const raw of String(text||'').split('\n')){const ln=raw.trim(),nk=k.length,na=amb.length;if(!ln||ln.length>200){sec[sec.length-1].t.push(raw);continue}let m=ln.match(SCH_HD),mm;
+ const k=[],amb=[],N='(?:n\\s*[.°º]?|nr\\.?|numero)?\\s*',sec=[{key:null,head:false,t:[],o:0}];let pos=0;
+ for(const raw of String(text||'').split('\n')){const ln=raw.trim(),nk=k.length,na=amb.length,o=pos;pos+=raw.length+1;if(!ln||ln.length>200){sec[sec.length-1].t.push(raw);continue}let m=ln.match(SCH_HD),mm;
   if(m){const r=m[1].trim();
    if((mm=r.match(new RegExp('^'+N+'(\\d{1,2})\\s*(?:\\/|\\be\\b|\\bo\\b|,)\\s*(\\d{1,2})\\b','i'))))amb.push('numero di scheda ambiguo ('+mm[1]+' / '+mm[2]+')');
    else if((mm=r.match(new RegExp('^'+N+'(\\d{1,2})(?![\\d\\/.,]\\d)(?:\\s*[-–—:.)]\\s*|\\s+|$)(.*)$','i'))))k.push({num:+mm[1],name:mm[2].trim().replace(/\s+/g,' ').slice(0,90)});
    else if(new RegExp('^'+N+'[_.…]{2,}','i').test(r))amb.push('numero di scheda non compilato');
    else if((mm=r.match(/^[-–—:]\s*(\S.{3,})$/)))k.push({num:0,name:mm[1].trim().slice(0,90)});
   }
-  if(k.length>nk||amb.length>na)sec.push({key:k.length>nk?k[k.length-1]:null,head:true,t:[]});else sec[sec.length-1].t.push(raw);
+  if(k.length>nk||amb.length>na)sec.push({key:k.length>nk?k[k.length-1]:null,head:true,t:[],o,h:ln});else sec[sec.length-1].t.push(raw);
  }
  return{k,amb,sec};
 }
@@ -1006,14 +1006,19 @@ function dnshMerge(r,p){
 function dnshCount(){
  const F=live().filter(x=>x.tipo==='dnc'&&x.state!=='errore'),G=new Map,U=[],nid=[],amb=[];
  for(const d of F){const f=short(d.name);if(d.state!=='letto'||d.scan){nid.push(f+': checklist scansionata o testo non leggibile');continue}
-  const r=dnshMerge(dnshSchede(d.text),d.dpos);r.amb.forEach(a=>amb.push(f+': '+a));if(!r.k.length&&!r.amb.length)nid.push(f+': checklist presente, ma identificativo della scheda non determinabile');
-  for(const x of r.k){const s={f,pg:x.pg,how:x.how};if(x.num){const g=G.get(x.num)||{num:x.num,names:[],files:new Set,src:[]};g.files.add(f);g.src.push(s);if(x.name)g.names.push({n:x.name,f});G.set(x.num,g)}else U.push({n:x.name,f,s})}}
+  const r=dnshMerge(dnshSchede(d.text),d.dpos),RG=new Map;r.amb.forEach(a=>amb.push(f+': '+a));
+  for(const o of dnshOcc(d,dnshSchede(d.text),x=>x&&x.num?String(x.num):''))if(o.l)RG.set(+o.l,[...(RG.get(+o.l)||[]),o.v]);if(!r.k.length&&!r.amb.length)nid.push(f+': checklist presente, ma identificativo della scheda non determinabile');
+  for(const x of r.k){const s={f,pg:x.pg,how:x.how};if(x.num){const g=G.get(x.num)||{num:x.num,names:[],files:new Set,src:[],reg:new Map};g.files.add(f);g.src.push(s);g.reg.set(f,RG.get(x.num)||[null]);if(x.name)g.names.push({n:x.name,f});G.set(x.num,g)}else U.push({n:x.name,f,s})}}
  for(const g of G.values()){const c=[];g.names.forEach((a,i)=>g.names.slice(i+1).forEach(b=>{if(!schCmp(a.n,b.n))c.push('«'+a.n+'» ('+a.f+') e «'+b.n+'» ('+b.f+')')}));if(c.length){g.conf=true;amb.push('Scheda '+g.num+': denominazioni incompatibili: '+c.slice(0,2).join('; '))}}
  const W=[];
  for(const u of U){const g=[...G.values()].find(g=>g.names.length&&g.names.some(a=>schCmp(a.n,u.n)));if(g){g.files.add(u.f);g.src.push(u.s);continue}
   const w=W.find(w=>schCmp(w.n,u.n));if(w){w.files.add(u.f);w.src.push(u.s)}else W.push({n:u.n,files:new Set([u.f]),src:[u.s]})}
- const list=[...[...G.values()].sort((a,b)=>a.num-b.num).map(g=>({lbl:'Scheda '+g.num,name:g.names[0]?.n||'',files:g.files,num:g.num,conf:!!g.conf,src:g.src})),...W.map(w=>({lbl:'scheda senza numero «'+w.n+'»',name:w.n,files:w.files,num:0,src:w.src}))];
- return{nF:F.length,list,nid,amb,dup:list.filter(x=>x.files.size>1)};
+ const list=[...[...G.values()].sort((a,b)=>a.num-b.num).map(g=>({lbl:'Scheda '+g.num,name:g.names[0]?.n||'',files:g.files,num:g.num,conf:!!g.conf,src:g.src,reg:g.reg})),...W.map(w=>({lbl:'scheda senza numero «'+w.n+'»',name:w.n,files:w.files,num:0,src:w.src}))];
+ /* DTV-P2: stessa scheda in più file con regimi espliciti tutti diversi = varianti distinte, non duplicati; regime non determinabile segnalato */
+ const vx=(a,b)=>a===b||a==='R1/R2'||b==='R1/R2'||a.startsWith(b+' ')||b.startsWith(a+' ');
+ for(const x of list){if(!x.reg||x.files.size<2)continue;const R=[...x.files].map(f=>x.reg.get(f)||[null]);
+  if(R.some(v=>v.includes(null)))x.rnd=true;else if(R.every((a,i)=>R.every((b,j)=>i===j||a.every(p=>b.every(q=>!vx(p,q))))))x.vd=true}
+ return{nF:F.length,list,nid,amb,dup:list.filter(x=>x.files.size>1&&!x.vd),vd:list.filter(x=>x.vd)};
 }
 /* M5 · risposte effettivamente rilevate in una sezione di checklist DNSH (testo estratto da pdf.js, senza coordinate né campi modulo).
    Esclusi: righe di intestazione/legenda («Sì/No», «Esito», «Legenda»), gruppi di opzioni adiacenti senza selezione, parole dentro frasi.
@@ -1038,6 +1043,36 @@ function dnshAns(text){
  tk.forEach((a,j)=>{if(lab.has(j))return;R[a.k]++;R.txt++});if(lab.size)R.lab++;
  return R;
 }
+/* DTV-P2 · Varianti della stessa scheda nello stesso documento (es. Regime 1 e Regime 2 stampati insieme): ogni sezione è un'occorrenza distinta, mai sommata.
+   Regime solo da evidenze esplicite nella riga di intestazione e nelle righe che la seguono fino all'intestazione della tabella, mai dall'ordine delle pagine.
+   Una sezione della stessa scheda subito dopo un'altra è la prosecuzione della stessa variante solo se la numerazione delle domande prosegue
+   (o se una delle due contiene soltanto l'intestazione ripetuta); altrimenti resta distinta. Il conteggio delle schede distinte non cambia. */
+const DV_BOTH=/\bsia\s+(?:alle\s+misure\s+)?(?:in\s+)?regime\s*1\s+sia\s+(?:alle\s+misure\s+)?(?:in\s+)?regime\s*2\b|\bentrambi\s+i\s+regimi\b|\bregim[ei]\s*1\s*(?:e|ed|\/|-)\s*(?:regime\s*)?2\b/i,
+ DV_ONE=/\bregime\s*(?:n\s*[.°º]?\s*)?([12])(?!\d)(?:\s*[-_–(:]?\s*(mcc|ec|ri|mitigazione|economia\s+circolare|risorsa\s+idrica)(?![a-zà-ù]))?/gi,
+ DV_SUB={mcc:'MCC',mitigazione:'MCC',ec:'EC','economia circolare':'EC',ri:'RI','risorsa idrica':'RI'},
+ DV_TH=/\belemento\s+di\s+controllo\b|\btempo\s+di\b|\besito\s*\(/i,DV_NUM=/^\s*(?:ex[\s-]?(?:ante|post)\s+)?(\d{1,2})(?:\.\d{1,2})?\s+(?=[A-ZÀ-Ý«"'])/;
+function dnshReg(s){s=String(s||'').replace(/\s+/g,' ');if(DV_BOTH.test(s))return'R1/R2';
+ const m=[...s.matchAll(new RegExp(DV_ONE.source,'gi'))],n=new Set(m.map(x=>x[1]));if(n.size!==1)return null;
+ const sb=m.map(x=>x[2]).find(Boolean);return'R'+m[0][1]+(sb?' '+DV_SUB[sb.toLowerCase().replace(/\s+/g,' ')]:'');
+}
+/* occorrenze di un documento: {l etichetta, t testo, v regime|null, oi/on posizione tra le occorrenze della stessa scheda, pg pagine}; sezioni non identificate unite come prima */
+function dnshOcc(d,r,keyOf){
+ const pgl=d.pgl||[],pgOf=o=>{let s=0;for(let i=0;i<pgl.length;i++){s+=pgl[i]+1;if(o<s)return i+1}return pgl.length},O=[];let last=null,u=null;
+ for(let j=0;j<r.sec.length;j++){const x=r.sec[j];
+  if(!x.head){if(!r.k.length&&!r.amb.length){u={l:'',t:x.t.join('\n'),pg:[]};O.push(u)}continue}
+  const l=keyOf(x.key),t=x.t.join('\n'),end=j+1<r.sec.length?r.sec[j+1].o:String(d.text||'').length,pg=[];
+  if(pgl.length)for(let p=pgOf(x.o);p<=pgOf(Math.max(x.o,end-2));p++)pg.push(p);
+  if(!l){if(u)u.t+='\n'+t;else{u={l:'',t:'\n'+t,pg:[]};O.push(u)}last=null;continue}
+  const hd=[x.h||''];for(const z of x.t){if(DV_TH.test(z)||hd.length>6)break;hd.push(z)}
+  const v=dnshReg(hd.join(' ')),nums=x.t.map(z=>(z.match(DV_NUM)||[])[1]).filter(Boolean).map(Number),small=t.replace(/\s+/g,'').length<150;
+  const cont=last&&last.l===l&&!(last.v&&v&&last.v!==v)&&(!nums.length&&small||!last.nums.length&&last.small||!!last.nums.length&&!!nums.length&&nums[0]>=Math.max(...last.nums)&&nums[0]>last.nums[0]);
+  if(cont){last.t+='\n'+t;last.nums.push(...nums);last.small=last.small&&small;last.v=last.v||v;for(const p of pg)if(!last.pg.includes(p))last.pg.push(p)}
+  else{last={l,t:'\n'+t,v,nums,small,pg};O.push(last)}}
+ for(const o of O)if(o.l){const z=O.filter(y=>y.l===o.l);o.on=z.length;o.oi=z.indexOf(o)+1}
+ return O;
+}
+/* etichetta di una voce della compilazione preliminare: scheda, regime o sezione, pagine se più sezioni */
+const dnshOccLbl=x=>x.lbl+(x.v?' '+x.v+(x.v==='R1/R2'?' (valida per entrambi i regimi)':''):x.on>1?' – sezione '+x.oi+' di '+x.on+', regime non determinabile':'')+(x.on>1&&x.pg&&x.pg.length?', p. '+x.pg.join(', '):'');
 /* Esito preliminare per scheda e documento: REQUISITO_MINIMO_RILEVATO · POSSIBILE_INCOERENZA · DA_VERIFICARE · NON_ESEGUIBILE */
 const COMP_LBL={REQUISITO_MINIMO_RILEVATO:'requisito minimo rilevato',POSSIBILE_INCOERENZA:'possibile incoerenza',DA_VERIFICARE:'da verificare',NON_ESEGUIBILE:'non eseguibile'};
 function dnshComp(ds,C){
@@ -1045,20 +1080,24 @@ function dnshComp(ds,C){
  const lblOf=x=>{if(!x)return'';if(x.num)return'Scheda '+x.num;const w=C.list.find(l=>l.name&&schCmp(l.name,x.name));return w?w.lbl:'scheda senza numero «'+x.name+'»'};
  for(const d of F){const f=short(d.name);
   if(d.state!=='letto'||d.scan){out.push({lbl:'scheda non identificata',f,e:'NON_ESEGUIBILE',why:'checklist scansionata o testo non leggibile'});continue}
-  const r=dnshSchede(d.text),G=new Map;
-  for(const x of r.sec){if(!x.head&&!r.k.length&&!r.amb.length){G.set('',(G.get('')||'')+x.t.join('\n'));continue}if(!x.head)continue;const l=lblOf(x.key);G.set(l,(G.get(l)||'')+'\n'+x.t.join('\n'))}
-  for(const [l,t] of G){const a=dnshAns(t),cf=l&&C.list.some(x=>x.lbl===l&&x.conf),idf=!!l&&!cf,sn=a.si+a.no,ev=a.txt?'testo estratto, da confermare':'casella selezionata';
+  const O=dnshOcc(d,dnshSchede(d.text),lblOf);let fm=null;
+  for(const o of O){const l=o.l,t=o.t,a=dnshAns(t),cf=l&&C.list.some(x=>x.lbl===l&&x.conf),idf=!!l&&!cf,sn=a.si+a.no,ev=a.txt?'testo estratto, da confermare':'casella selezionata';
    const ans=[a.si&&a.si+' Sì',a.no&&a.no+' No',a.na&&a.na+' Non applicabile'].filter(Boolean).join(', ')||'nessuna',why=[a.unk&&a.unk+' risposte non interpretabili',a.lab&&'intestazioni ed etichette prestampate escluse'].filter(Boolean).join('; ');
    let e,n;
    if(!(st==='APPLICABILE'||st==='NON_APPLICABILE')){e='NON_ESEGUIBILE';n='esito DNSH non determinato ('+DNSH_LBL[st]+')'}
    else if(st==='APPLICABILE'){if(sn&&!a.unk){e='REQUISITO_MINIMO_RILEVATO';n='almeno una risposta Sì/No rilevata ('+ev+')'}else{e='DA_VERIFICARE';n=a.unk?'risposte non interpretabili':a.na?'solo risposte Non applicabile: nessuna risposta Sì/No confermata':'nessuna risposta Sì/No confermata'}}
    else{if(sn){e='POSSIBILE_INCOERENZA';n='rilevate risposte Sì/No con DNSH non applicabile ('+ev+')'}else if(a.na&&!a.unk){e='REQUISITO_MINIMO_RILEVATO';n='risposte Non applicabile rilevate ('+ev+'); controllo puntuale delle righe e delle motivazioni non ancora eseguito'}else{e='DA_VERIFICARE';n=a.unk?'risposte non interpretabili':'nessuna risposta individuata'}}
    if(!idf&&e==='REQUISITO_MINIMO_RILEVATO'){e='DA_VERIFICARE';n+='; scheda non identificata'}
-   out.push({lbl:l||'scheda non identificata',f,e,why:n+(why?' ('+why+')':''),ans})}}
+   /* DTV-P2: più sezioni della stessa scheda nello stesso file (varianti): nessuna compensazione tra sezioni, nessun esito negativo per la sola sezione vuota */
+   let x2='';if(o.on>1){if(!(a.si+a.no+a.na)&&!a.unk)x2='; sezione senza risposte rilevate: può non essere pertinente, regime applicabile da verificare';
+    if(st==='NON_APPLICABILE'&&a.na){if(fm===null)fm=naMotivata(d.text).ok;if(fm&&!naMotivata(t).ok)x2+='; motivazione non riconoscibile in questa sezione'}}
+   out.push({lbl:l||'scheda non identificata',f,e,why:n+(why?' ('+why+')':'')+x2,ans,...(l?{v:o.v,oi:o.oi,on:o.on,pg:o.pg}:{})})}}
  return out;
 }
 function dnshCompNote(R){
- return'Compilazione preliminare:\n'+R.map(x=>x.lbl+' ('+x.f+'): '+(x.ans?'occorrenze rilevate: '+x.ans+' – ':'')+x.why+' → '+COMP_LBL[x.e]).join('\n')+(R.some(x=>x.e!=='REQUISITO_MINIMO_RILEVATO')?'\nVerificare manualmente la compilazione delle schede indicate come da verificare, non eseguibili o con possibile incoerenza.':'')+'\nEsito preliminare basato sul testo estratto (occorrenze, non righe): non attesta la conformità della checklist.';
+ const V=new Map;for(const x of R)if(x.on>1){const k=x.f+'\u0001'+x.lbl;V.set(k,[...(V.get(k)||[]),x])}
+ const vl=[...V.values()].map(L=>L[0].lbl+' ('+L[0].f+'): '+L.length+' sezioni'+(L.every(x=>!x.v)?' (regime non determinabile)':'')+' – '+L.map(x=>(x.v||'sezione '+x.oi)+(x.ans&&x.ans!=='nessuna'?' con risposte':' senza risposte rilevate')).join(', ')+'; risposte non sommate tra sezioni, regime applicabile da verificare');
+ return'Compilazione preliminare:\n'+R.map(x=>dnshOccLbl(x)+' ('+x.f+'): '+(x.ans?'occorrenze rilevate: '+x.ans+' – ':'')+x.why+' → '+COMP_LBL[x.e]).join('\n')+(R.some(x=>x.e!=='REQUISITO_MINIMO_RILEVATO')?'\nVerificare manualmente la compilazione delle schede indicate come da verificare, non eseguibili o con possibile incoerenza.':'')+(vl.length?'\nPiù sezioni della stessa scheda nello stesso file: '+vl.join('; ')+'.':'')+'\nEsito preliminare basato sul testo estratto (occorrenze, non righe): non attesta la conformità della checklist.';
 }
 function dnshSum(C){
  const nS=C.list.length,num=C.list.filter(x=>x.num).map(x=>x.num),oth=C.list.filter(x=>!x.num).map(x=>x.lbl),j=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a.join('');
@@ -1066,7 +1105,10 @@ function dnshSum(C){
  let t='Checklist DNSH rilevate: '+C.nF+' file contenent'+(C.nF===1?'e ':'i ')+nS+' sched'+(nS===1?'a distinta':'e distinte')+(ids?' ('+ids+')':'');
  const sr=x=>{const o=[];for(const s of x.src||[]){const k=s.f+(s.pg&&s.pg.length?' p. '+s.pg.join(', '):'')+': '+s.how;if(!o.includes(k))o.push(k)}return o.join('; ')};
  if(nS)t+='. Identificazione: '+C.list.map(x=>x.lbl+(x.num&&x.name?' «'+x.name.slice(0,60)+'»':'')+' – '+sr(x)).join(' · ');
- if(C.dup.length)t+='. Duplicati: '+C.dup.map(x=>x.lbl+' in '+x.files.size+' file').join('; ');
+ const dk=C.dup.filter(x=>!x.rnd),du=C.dup.filter(x=>x.rnd);
+ if(dk.length)t+='. Duplicati: '+dk.map(x=>x.lbl+' in '+x.files.size+' file').join('; ');
+ if(du.length)t+='. Duplicati o varianti (regime non determinabile): '+du.map(x=>x.lbl+' in '+x.files.size+' file').join('; ');
+ if(C.vd&&C.vd.length)t+='. Varianti in file distinti (non duplicati): '+C.vd.map(x=>x.lbl+' – '+[...x.files].map(f=>x.reg.get(f).join(', ')+': '+f).join('; ')).join(' · ');
  if(C.nid.length)t+='. Schede non identificate (verifica manuale): '+C.nid.join('; ');
  if(C.amb.length)t+='. Ambiguità (verifica manuale): '+C.amb.join('; ');
  return t;
@@ -1651,6 +1693,7 @@ function xlDncPres(e,raw,X){
  if(ids)o.push(ids+' in '+(C.nF===1?'un unico file':C.nF+' file')+'.');
  else o.push('Checklist DNSH in '+(C.nF===1?'un file':C.nF+' file')+': scheda non identificata.');
  if(C.dup.length)o.push(C.dup.map(x=>xlS(x.lbl)+' presente in '+x.files.size+' file').join('; ')+'.');
+ if(C.vd&&C.vd.length)o.push(C.vd.map(x=>xlS(x.lbl)+': '+xlJ([...new Set([...x.files].flatMap(f=>x.reg.get(f)))])+' in file distinti').join('; ')+'.');
  if(C.nid.length)o.push('Schede non identificate: '+C.nid.join('; ')+'. Verifica manuale.');
  if(C.amb.length)o.push('Ambiguità: '+C.amb.join('; ')+'. Verifica manuale.');
  return o.join(' ');
@@ -1658,13 +1701,21 @@ function xlDncPres(e,raw,X){
 /* compilazione preliminare: occorrenze per scheda (mai sommate), anomalie, limite del controllo */
 function xlDncComp(e,raw,X){
  const R0=X.comp;if(!/^Compilazione preliminare:/.test(raw)||!R0||!R0.length)return null;
- const R=[];for(const x of R0){const q=R.find(y=>y.lbl===x.lbl&&y.lbl!=='scheda non identificata'&&y.ans===x.ans&&y.e===x.e&&y.why===x.why);if(q)q.n++;else R.push({...x,n:1})}
- const dupL=new Set(R.map(x=>x.lbl).filter((l,i,a)=>a.indexOf(l)!==i)),lb=x=>x.lbl==='scheda non identificata'?'scheda non identificata ('+x.f+')':xlS(x.lbl)+(x.n>1?' ('+x.n+' file)':dupL.has(x.lbl)?' ('+x.f+')':'');
+ const R=[];for(const x of R0){const q=R.find(y=>y.lbl===x.lbl&&y.lbl!=='scheda non identificata'&&!(y.on>1)&&!(x.on>1)&&y.v===x.v&&y.ans===x.ans&&y.e===x.e&&y.why===x.why);if(q)q.n++;else R.push({...x,n:1})}
+ /* DTV-P2: variante (R1, R2, …) o sezione «sez. n» se il regime non è determinabile; nome del file solo se la scheda è in più file */
+ const dupL=new Set(R.map(x=>x.lbl).filter(l=>new Set(R.filter(y=>y.lbl===l).map(y=>y.f)).size>1)),lb=x=>x.lbl==='scheda non identificata'?'scheda non identificata ('+x.f+')':xlS(x.lbl)+(x.v?' '+x.v:x.on>1?' sez. '+x.oi:'')+(x.n>1?' ('+x.n+' file)':dupL.has(x.lbl)?' ('+x.f+')':'');
+ const V=new Map;for(const x of R)if(x.on>1){const k=x.f+'\u0001'+x.lbl;V.set(k,[...(V.get(k)||[]),x])}
+ const cp=x=>!!(x.ans&&x.ans!=='nessuna')||/non interpretabili/.test(x.why),vs=[...V.values()].map(L=>{const nd=L.every(x=>!x.v),h=xlS(L[0].lbl)+(dupL.has(L[0].lbl)?' ('+L[0].f+')':'')+': ';
+  const mm=L.filter(x=>/motivazione non riconoscibile in questa sezione/.test(x.why)).map(x=>x.v||'sez. '+x.oi),mt=mm.length?' Motivazione NA non riconoscibile in '+xlJ(mm)+'.':'';
+  if(L.every(cp))return h+(nd?L.length+' sezioni rilevate, regime non determinabile':xlJ(L.map(x=>x.v||'sez. '+x.oi))+' rilevati')+'. Compilazione da verificare.'+mt;
+  if(!L.some(cp))return h+(nd?L.length+' sezioni, regime non determinabile, nessuna compilata':xlJ(L.map(x=>x.v))+' non compilati')+'. Regime applicabile da verificare.';
+  return h+(nd?L.length+' sezioni, regime non determinabile: ':'')+L.map(x=>(x.v||'sez. '+x.oi)+' '+(cp(x)?'compilat':'non compilat')+(x.v?'o':'a')).join(', ')+'. Regime applicabile da verificare.'+mt});
  const cnt=R.filter(x=>x.ans&&x.ans!=='nessuna'),onlyNA=cnt.every(x=>/^\d+ Non applicabile$/.test(x.ans)),o=[];
  if(cnt.length)o.push((onlyNA?'Occorrenze NA: ':'Occorrenze: ')+cnt.map(x=>lb(x)+': '+(onlyNA?x.ans.replace(/ Non applicabile$/,''):x.ans.replace(/Non applicabile/g,'NA'))+(x.n>1?' in ciascuno':'')+(/casella selezionata/.test(x.why)?' (casella)':'')).join('; ')+'.');
+ o.push(...vs);
  const inc=R.filter(x=>x.e==='POSSIBILE_INCOERENZA');if(inc.length)o.push('Possibile incoerenza (Sì/No con DNSH non applicabile): '+inc.map(lb).join(', ')+'.');
  const rs=x=>{const w=x.why.replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g,'').trim();return/scheda non identificata$/.test(w)?(x.lbl==='scheda non identificata'?'':'scheda non identificata'):/nessuna risposta individuata/.test(w)?'nessuna risposta rilevata':/non interpretabili/.test(w)?'risposte non interpretabili':/nessuna risposta Sì\/No/.test(w)?'nessuna risposta Sì/No':w};
- const dv=R.filter(x=>x.e==='DA_VERIFICARE');if(dv.length){const G=new Map;for(const x of dv){const r=rs(x),l=x.lbl==='scheda non identificata'&&cnt.includes(x)?'#u':lb(x);G.set(r,[...(G.get(r)||[]),l])}
+ const dv=R.filter(x=>x.e==='DA_VERIFICARE'&&!(x.on>1&&!cp(x)));if(dv.length){const G=new Map;for(const x of dv){const r=rs(x),l=x.lbl==='scheda non identificata'&&cnt.includes(x)?'#u':lb(x);G.set(r,[...(G.get(r)||[]),l])}
   for(const[r,l]of G){const u=l.filter(z=>z==='#u').length;if(u)G.set(r,[...l.filter(z=>z!=='#u'),xlPl(u,'scheda non identificata','schede non identificate')])}o.push('Da verificare: '+[...G].map(([r,l])=>l.join(', ')+(r?' ('+r+')':'')).join('; ')+'.')}
  const ne=R.filter(x=>x.e==='NON_ESEGUIBILE');if(ne.length)o.push('Non eseguibile: '+ne.map(x=>x.f+' ('+x.why+')').join('; ')+'.');
  o.push(X.ds.st==='APPLICABILE'?'Righe da verificare; conformità non attestata.':'Righe e motivazioni da verificare; conformità non attestata.');
