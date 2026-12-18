@@ -622,8 +622,12 @@ function dnshHdrMask(text){
  const m=t.replace(DNSH_OPT,(s,i)=>{if(MK.test(t.slice(Math.max(0,i-4),i)+s))return s;n++;return s.replace(/[^\n]/g,' ')});
  return{t:m,n};
 }
+/* DTV-P3 · commento prestampato noto dei modelli ministeriali nella colonna Commento (scheda 3, punto 2: istruzione, non motivazione)
+   e formule di richiesta della motivazione («indicare la motivazione»): esclusi dalla ricerca testuale, mai considerati motivazioni */
+const DC_PRE=/specificare\s+il\s+tipo\s+di\s+etichetta\s+ambientale\s+di\s+tipo\s+i(?![\p{L}\d])[\s.:]*/giu,
+ DC_REQ=/(?:inserire|indicare|specificare|riportare)\s+(?:qui\s+)?(?:(?:la|le|il|i|l'|eventual[ie])\s*)?(?:motivazion[ei]|giustificazion[ei])/gi;
 function naMotivata(text){
- const t=dnshHdrMask(text).t.replace(/\s+/g,' ');let m,re=new RegExp(NA_RX.source,'gi'),na=false;
+ const t=dnshHdrMask(text).t.replace(DC_PRE,' ').replace(DC_REQ,' ').replace(/\s+/g,' ');let m,re=new RegExp(NA_RX.source,'gi'),na=false;
  while((m=re.exec(t))){na=true;const around=t.slice(Math.max(0,m.index-250),m.index+400);if(MOT_RX.test(around))return{ok:true}}
  return na?{ok:false,why:'riporta la non applicabilità senza una motivazione riconoscibile'}:{ok:false,why:'non riporta la dicitura di non applicabilità (non applicabile, N/A o simili)'};
 }
@@ -679,7 +683,7 @@ function dnshState(){
   else if(st==='ASSENTE')mn='indicazione manuale «DNSH non applicabile» non utilizzata: manca la dichiarazione';
   else mn='indicazione manuale «DNSH non applicabile» non utilizzata: dichiarazioni discordanti da risolvere';
  }
- return{st,na:st==='NON_APPLICABILE',src,why,pend,mn,man,decl:R,files:cl.filter(ok).map(x=>({f:short(x.name),...naMotivata(x.text)}))};
+ return{st,na:st==='NON_APPLICABILE',src,why,pend,mn,man,decl:R,files:cl.filter(ok).map(dnshNaMot)};
 }
 function dnshDesc(ds){
  return'Esito DNSH: '+DNSH_LBL[ds.st]+(ds.src?' – da '+ds.src:'')+(ds.why?' – '+ds.why:'')+(ds.st==='ASSENTE'||ds.st==='ILLEGGIBILE'||ds.st==='AMBIGUO'||ds.st==='DISCORDANTE'?' – verifica manuale':'')+(ds.pend?' – '+ds.pend:'')+(ds.mn?' – '+ds.mn:'');
@@ -709,7 +713,10 @@ function dnshApply(P,set){
  else if(unk)set('dnc.nsch','','Completezza numerica non determinabile: '+nS+' sched'+(nS===1?'a distinta certa':'e distinte certe')+', '+unk+' elemento/i non identificato/i o ambiguo/i. Verifica manuale necessaria');
  else set('dnc.nsch','✗','Set di checklist incompleto: '+nS+' sched'+(nS===1?'a distinta':'e distinte')+' su 4 richieste dalla regola attualmente configurata nell\'app. Verificare le checklist mancanti');
  if(!txt.length)set('dnc.namot','','Checklist scansionate: verificare a vista la dicitura di non applicabilità e la motivazione');
- else{const ko=ds.files.filter(x=>!x.ok);if(ko.length)set('dnc.namot','✗',ko.map(x=>x.f+': '+x.why).join('; '));else set('dnc.namot','✓');if(scan.length&&!ko.length)set('dnc.namot','',scan.length+' checklist scansionat'+(scan.length===1?'a':'e')+' da verificare a vista; le altre riportano la non applicabilità motivata')}
+ else{const ko=ds.files.filter(x=>x.ok===false),un=ds.files.filter(x=>x.ok===null),fw=a=>a.map(x=>x.f+': '+x.why).join('; ');
+  /* DTV-P3: ✗ solo con righe NA senza commento accertate; associazione non determinabile → verifica manuale; ✓ = commenti rilevati, adeguatezza da verificare */
+  if(ko.length)set('dnc.namot','✗',fw([...ko,...un]));else if(un.length)set('dnc.namot','',fw(un)+'. Verifica manuale');else set('dnc.namot','✓',fw(ds.files)+'. Adeguatezza della motivazione da verificare');
+  if(scan.length&&!ko.length)set('dnc.namot','',scan.length+' checklist scansionat'+(scan.length===1?'a':'e')+' da verificare a vista; '+(un.length?fw(un):'le altre riportano la non applicabilità con commento rilevato'))}
 }
 /* Schede DNSH distinte: intestazioni «Scheda N – Denominazione» a inizio riga nel testo delle checklist.
    Non sono usati numeri di punto di controllo, di pagina, di norma o di sezione, né il nome del file o il numero di file. */
@@ -974,8 +981,45 @@ function dnshCommRisp(tab,risp,file){
   if(c.stato==='ambigua'){put('associazione_ambigua','cella del commento ambigua: '+c.motivo);continue}
   if(c.stato!=='ricostruita'){put('struttura_non_disponibile','cella del commento '+c.stato+(c.motivo?': '+c.motivo:''));continue}
   const t=c.testo.replace(/\s+/g,' ').trim(),ph=DC_PH.find(([rx])=>rx.test(t));
-  put(ph?'istruzione_riconoscibile':'testo_associato',ph?ph[1]:'testo nella cella del commento della stessa riga; origine non determinabile dal PDF, sufficienza non valutata')}
+  if(ph){put('istruzione_riconoscibile',ph[1]);continue}
+  /* DTV-P3: commento prestampato noto del modello; la parte aggiunta dal compilatore è riconosciuta solo se resta testo separabile */
+  if(new RegExp(DC_PRE.source,'iu').test(t)){const a=t.replace(DC_PRE,' ').replace(/^[\s.,;:\-–—()]+|[\s.,;:\-–—()]+$/g,'').replace(/\s+/g,' ');
+   if((a.match(/\p{L}/gu)||[]).length<3||DC_PH.some(([rx])=>rx.test(a))){put('commento_prestampato','commento prestampato del modello: istruzione, non motivazione');continue}
+   o.aggiunto=a;put('testo_aggiunto','testo aggiunto al commento prestampato del modello; sufficienza non valutata');continue}
+  put('testo_associato','testo nella cella del commento della stessa riga; origine non determinabile dal PDF, sufficienza non valutata')}
  return{righe,tabelle};
+}
+/* DTV-P3 · Non applicabilità motivata per riga: risposta «Non applicabile» nella cella Esito (M7c) e commento della cella Commento della stessa riga (M7d),
+   mai da altre righe, schede, sezioni o documenti; righe raggruppate per scheda e sezione (DTV-P2). Un commento rilevato non è una motivazione adeguata:
+   la valutazione resta all'operatore. Senza struttura utilizzabile resta la ricerca testuale (naMotivata), con prestampati e formule di richiesta esclusi.
+   ok: true (commenti rilevati), false (righe NA senza commento accertate o dicitura assente), null (associazione non determinabile) */
+const NA_K={vuota:'cella vuota',prestampato:'solo commento prestampato',istruzione:'sola istruzione o segnaposto',ripete:'ripete la sola risposta'},NA_MISS=Object.keys(NA_K);
+function dnshNaMot(d){
+ const f=short(d.name),p=d.dpos,txt=String(d.text||''),naT=s=>new RegExp(NA_RX.source,'i').test(dnshHdrMask(s).t.replace(DC_PRE,' '));
+ if(!p||!p.risp||p.risp.err||!p.comm||p.comm.err||!p.risp.tabelle.some(t=>t.ruoli)){const r=naMotivata(txt);return{f,src:'testo',...r,why:r.ok?'motivazione rilevata nel testo (parola chiave), associazione per riga non disponibile':r.why}}
+ const pgl=d.pgl||[],pgT=n=>{let s=0;for(let i=0;i<n-1&&i<pgl.length;i++)s+=pgl[i]+1;return pgl.length?txt.slice(s,s+(pgl[n-1]||0)):''},
+  O=dnshOcc(d,dnshSchede(txt),x=>x&&x.num?String(x.num):''),grp=(sc,pg)=>{const o=O.find(o=>o.l&&(!sc||o.l===String(sc))&&o.pg.includes(pg));return o?'S'+o.l+(o.on>1?' sez. '+o.oi:''):sc?'S'+sc:''},
+  CM=new Map(p.comm.righe.map(c=>[c.tabella+'|'+c.riga,c])),R=[];
+ for(const x of p.risp.righe){if(x.stato==='riga_descrittiva')continue;
+  /* NA confermata nella cella Esito; «Non applicabile» con altro testo nella stessa cella o riga non ricostruita: associazione incerta */
+  const na=x.risposta==='NON_APPLICABILE',amb=!na&&(x.stato==='ambigua'&&/«NON_APPLICABILE»/.test(x.motivo)||x.stato==='non_ricostruita'&&naT(x.testoOriginale||''));if(!na&&!amb)continue;
+  const c=CM.get(x.tabella+'|'+x.riga);let k='nd';
+  if(na&&c)k=c.stato==='testo_associato'?(String(c.testo).replace(new RegExp('(?:'+NA_RX.source+')\\w*','gi'),' ').replace(/[^\p{L}\d]+/gu,'').replace(/^na$/i,'')?'commento':'ripete')
+   :{testo_aggiunto:'aggiunto',commento_prestampato:'prestampato',istruzione_riconoscibile:'istruzione',nessun_testo_estratto:'vuota'}[c.stato]||'nd';
+  R.push({g:grp(x.scheda,x.pagina),pg:x.pagina,riga:x.riga,num:x.numero,k})}
+ /* pagine con dicitura di non applicabilità e senza tabelle dai ruoli riconoscibili (es. continuazione senza intestazione delle colonne) */
+ const okP=new Set(p.risp.tabelle.filter(t=>t.ruoli).map(t=>t.pagina)),U=[...new Set(p.risp.tabelle.filter(t=>!t.ruoli&&!okP.has(t.pagina)&&naT(pgT(t.pagina))).map(t=>t.pagina))];
+ if(!R.length){if(U.length)return{f,src:'righe',ok:null,S:[],U,R,why:'non applicabilità in pagine senza struttura delle colonne riconoscibile (p. '+U.join(', ')+'): associazione risposta-commento non determinabile'};
+  if(!naT(txt))return{f,src:'righe',ok:false,S:[],U,R,why:'non riporta la dicitura di non applicabilità (non applicabile, N/A o simili)'};
+  /* «Non applicabile» solo tra le opzioni prestampate o le caselle non selezionate della colonna Esito: nessuna risposta NA */
+  const RA=p.risp.righe.filter(x=>(x.stato==='non_determinabile'||x.stato==='ambigua')&&naT(x.testoOriginale||''));
+  if(RA.some(x=>/[☑☒]\s*non\s+applicabile/i.test(x.testoOriginale)))return{f,src:'righe',ok:null,S:[],U,R,why:'casella «Non applicabile» selezionata in una cella Esito ambigua: associazione risposta-commento non determinabile'};
+  if(RA.length)return{f,src:'righe',ok:false,S:[],U,R,why:'nessuna risposta Non applicabile selezionata: solo opzioni prestampate o caselle senza selezione nella colonna Esito'};
+  return{f,src:'righe',ok:null,S:[],U,R,why:'dicitura di non applicabilità presente fuori dalla colonna Esito: associazione risposta-commento non determinabile'}}
+ const G=new Map;for(const r of R){const s=G.get(r.g)||{g:r.g,n:0,c:0,m:0,nd:0};s.n++;if(r.k==='commento'||r.k==='aggiunto')s.c++;else if(r.k==='nd')s.nd++;else{s.m++;s[r.k]=(s[r.k]||0)+1}G.set(r.g,s)}
+ const S=[...G.values()],m=S.reduce((a,s)=>a+s.m,0),nd=S.reduce((a,s)=>a+s.nd,0)+U.length;
+ const why='risposte NA lette per riga: '+S.map(s=>(s.g||'scheda non attribuita')+' '+s.n+(s.n===1?' riga NA':' righe NA')+' – '+[s.c&&'commento rilevato in '+s.c,s.m&&'motivazione non rilevata in '+s.m+' ('+NA_MISS.filter(k=>s[k]).map(k=>NA_K[k]+' '+s[k]).join(', ')+')',s.nd&&'associazione incerta in '+s.nd].filter(Boolean).join(', ')).join(' · ')+(U.length?' · p. '+U.join(', ')+' senza struttura delle colonne riconoscibile: associazione non determinabile':'');
+ return{f,src:'righe',ok:m?false:nd?null:true,S,U,R,why};
 }
 /* avvio della lettura strutturale per le checklist DNSH non ancora lette; al termine il riquadro verifiche viene ricalcolato */
 function dnshPosLoad(){
@@ -1080,7 +1124,7 @@ function dnshComp(ds,C){
  const lblOf=x=>{if(!x)return'';if(x.num)return'Scheda '+x.num;const w=C.list.find(l=>l.name&&schCmp(l.name,x.name));return w?w.lbl:'scheda senza numero «'+x.name+'»'};
  for(const d of F){const f=short(d.name);
   if(d.state!=='letto'||d.scan){out.push({lbl:'scheda non identificata',f,e:'NON_ESEGUIBILE',why:'checklist scansionata o testo non leggibile'});continue}
-  const O=dnshOcc(d,dnshSchede(d.text),lblOf);let fm=null;
+  const O=dnshOcc(d,dnshSchede(d.text),lblOf);let fm=null,nm=null;
   for(const o of O){const l=o.l,t=o.t,a=dnshAns(t),cf=l&&C.list.some(x=>x.lbl===l&&x.conf),idf=!!l&&!cf,sn=a.si+a.no,ev=a.txt?'testo estratto, da confermare':'casella selezionata';
    const ans=[a.si&&a.si+' Sì',a.no&&a.no+' No',a.na&&a.na+' Non applicabile'].filter(Boolean).join(', ')||'nessuna',why=[a.unk&&a.unk+' risposte non interpretabili',a.lab&&'intestazioni ed etichette prestampate escluse'].filter(Boolean).join('; ');
    let e,n;
@@ -1090,7 +1134,8 @@ function dnshComp(ds,C){
    if(!idf&&e==='REQUISITO_MINIMO_RILEVATO'){e='DA_VERIFICARE';n+='; scheda non identificata'}
    /* DTV-P2: più sezioni della stessa scheda nello stesso file (varianti): nessuna compensazione tra sezioni, nessun esito negativo per la sola sezione vuota */
    let x2='';if(o.on>1){if(!(a.si+a.no+a.na)&&!a.unk)x2='; sezione senza risposte rilevate: può non essere pertinente, regime applicabile da verificare';
-    if(st==='NON_APPLICABILE'&&a.na){if(fm===null)fm=naMotivata(d.text).ok;if(fm&&!naMotivata(t).ok)x2+='; motivazione non riconoscibile in questa sezione'}}
+    if(st==='NON_APPLICABILE'&&a.na){if(fm===null){nm=dnshNaMot(d);fm=nm.src==='righe'?nm.R.some(r=>r.k==='commento'||r.k==='aggiunto'):!!nm.ok}
+     const gs=/^Scheda \d+$/.test(l)?'S'+l.slice(7)+' sez. '+o.oi:null;if(fm&&(nm.src==='righe'?nm.R.some(r=>r.g===gs&&NA_MISS.includes(r.k)):!naMotivata(t).ok))x2+='; motivazione non riconoscibile in questa sezione'}}
    out.push({lbl:l||'scheda non identificata',f,e,why:n+(why?' ('+why+')':'')+x2,ans,...(l?{v:o.v,oi:o.oi,on:o.on,pg:o.pg}:{})})}}
  return out;
 }
@@ -1366,9 +1411,9 @@ function verify(){
   else if(RD.st==='C')line(false,'RUP non identificabile con certezza dalle attestazioni di conflitto di interessi'+(RD.D.length?' (dichiaranti: '+RD.D.map(x=>x.n+(x.role?' – '+(x.role==='?'?'ruolo ambiguo':x.role):' – ruolo non indicato')).join('; ')+')':'')+': resta il riferimento al RUP da elenco');
   const te=teCheck();if(te.sum)line(te.e==='✓',te.sum);
   if(te.rupCoi===false&&!(RD.st==='B'&&dr)&&RD.st!=='D')line(false,'Nessuna dichiarazione di conflitto di interessi del RUP '+te.rup);}
- if(live().length||$('#dnshNA').checked){const ds=dnshState(),C=dnshCount(),n=C.nF,nS=C.list.length,unk=C.nid.length+C.amb.length,ko=ds.files.filter(x=>!x.ok),d0=dnshDesc(ds),cn=' · '+(n?dnshSum(C):'checklist DNSH rilevate: 0');
+ if(live().length||$('#dnshNA').checked){const ds=dnshState(),C=dnshCount(),n=C.nF,nS=C.list.length,unk=C.nid.length+C.amb.length,ko=ds.files.filter(x=>x.ok===false),un=ds.files.filter(x=>x.ok===null),d0=dnshDesc(ds),cn=' · '+(n?dnshSum(C):'checklist DNSH rilevate: 0');
   if((ds.st==='APPLICABILE'||ds.st==='NON_APPLICABILE')&&n){const R=dnshComp(ds,C),c=k=>R.filter(x=>x.e===k).length;line(false,'Checklist DNSH – compilazione preliminare (non attesta la conformità): '+c('REQUISITO_MINIMO_RILEVATO')+' con requisito minimo rilevato, '+c('POSSIBILE_INCOERENZA')+' con possibile incoerenza, '+c('DA_VERIFICARE')+' da verificare, '+c('NON_ESEGUIBILE')+' non eseguibili')}
-  if(ds.st==='NON_APPLICABILE')line(nS>=4&&!ko.length,d0+cn+' · completezza numerica: '+(nS>=4?'soddisfatta':unk?'non determinabile (verifica manuale)':n?'set di checklist incompleto':'non soddisfatta')+' ('+nS+' su 4, regola configurata nell\'app)'+(ko.length?' · senza non applicabilità motivata: '+ko.map(x=>x.f).join(', '):''));
+  if(ds.st==='NON_APPLICABILE')line(nS>=4&&!ko.length&&!un.length,d0+cn+' · completezza numerica: '+(nS>=4?'soddisfatta':unk?'non determinabile (verifica manuale)':n?'set di checklist incompleto':'non soddisfatta')+' ('+nS+' su 4, regola configurata nell\'app)'+(ko.length?' · senza non applicabilità motivata: '+ko.map(x=>x.f).join(', '):'')+(un.length?' · motivazione NA da verificare a mano: '+un.map(x=>x.f).join(', '):''));
   else if(ds.st==='APPLICABILE')line(n>=1&&!unk,d0+cn+(n?' · completezza da verificare a mano (schede richieste non ricavabili automaticamente)':' (almeno una è sempre richiesta)'));
   else if(ds.st==='ASSENTE')line(false,d0+': richiedere l\'integrazione della Dichiarazione di applicabilità/non applicabilità del principio DNSH'+cn+(n?' (completezza e compilazione non verificabili fino all\'integrazione)':''));
   else line(false,d0+cn+(n?' (completezza e compilazione non verificate automaticamente)':' (almeno una è sempre richiesta)'))}
@@ -1721,6 +1766,17 @@ function xlDncComp(e,raw,X){
  o.push(X.ds.st==='APPLICABILE'?'Righe da verificare; conformità non attestata.':'Righe e motivazioni da verificare; conformità non attestata.');
  return o.join(' ');
 }
+/* DTV-P3 · non applicabilità motivata: righe NA identificate e commento associato, per scheda e sezione; occorrenze NA restano nella riga Compilazione */
+function xlNaMot(e,raw,X){
+ const F=X.ds&&X.ds.files;if(!F||X.ds.st!=='NON_APPLICABILE'||!/risposte NA lette per riga|associazione risposta-commento non determinabile|Adeguatezza della motivazione da verificare|nessuna risposta Non applicabile selezionata/.test(raw))return null;
+ const mf=X.F('dnc').length>1,o=[];let c=0,v=0;
+ for(const x of F){const p=mf?x.f+' – ':'',lb=mf?x.f:xlDncLbl(X,x.f);
+  if(x.src!=='righe'){if(x.ok){o.push(lb+': motivazione rilevata nel testo (parola chiave), associazione per riga non disponibile');c++}else o.push(lb+': '+(XL_NAMW[x.why]||x.why));continue}
+  if(!x.S.length){o.push(lb+': '+(x.ok===false?XL_NAMW[x.why]||x.why:x.why));if(x.ok===null)v++;continue}
+  for(const s of x.S){o.push(p+(s.g||'scheda non attribuita')+': '+xlPl(s.n,'riga NA','righe NA')+', '+[s.c&&(s.c<s.n?'commento rilevato in '+s.c:s.n>1?'commento rilevato in tutte':'commento rilevato'),s.m&&'motivazione non rilevata in '+s.m+' ('+NA_MISS.filter(k=>s[k]).map(k=>NA_K[k]+(s[k]<s.m?' '+s[k]:'')).join(', ')+')',s.nd&&'associazione risposta-commento incerta in '+s.nd].filter(Boolean).join(', '));if(s.c)c++;if(s.nd)v++}
+  if(x.U.length){o.push(p+'p. '+x.U.join(', ')+': associazione risposta-commento non determinabile');v++}}
+ return o.join('. ')+'.'+(c?' Adeguatezza da verificare.':'')+(v?' Verifica manuale.':'');
+}
 /* completezza, motivazione e compilazione sospese o non automatiche: stato operativo; il dettaglio resta nella nota originale */
 function xlDncAlt(id,e,raw,X){let m;
  if((m=raw.match(/^Verifica della compilazione non eseguita: (dichiarazioni DNSH discordanti|esito DNSH non determinabile) \(/)))return'Sospesa: '+m[1]+'. Verifica manuale.';
@@ -1808,6 +1864,7 @@ function xlBrief(id,e,raw,X,ctx){
   else if(id==='dnc.pres'&&raw)b=xlDncPres(e,raw,X);
   else if(id==='dnc.comp'&&raw)b=xlDncComp(e,raw,X)??xlDncAlt(id,e,raw,X);
   else if(id==='dnc.nsch'&&e==='✓')b='';
+  else if(id==='dnc.namot'&&raw&&(b=xlNaMot(e,raw,X))!==null);
   else if(/^dnc\.(nsch|namot|comp)$/.test(id)&&raw&&(b=xlDncAlt(id,e,raw,X))!==null);
   else if(id==='dna.pres'&&raw&&/Esito DNSH: |Dichiarazione di applicabilità\/non applicabilità del principio DNSH non rilevata|Dichiarazione DNSH presente ma non leggibile/.test(raw))b=xlDna(e,raw,X);
   else if(id==='tes.pres'&&raw&&e!=='✗')b=xlTes(e,raw,X);
