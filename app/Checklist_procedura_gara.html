@@ -489,7 +489,18 @@ function byText(d){
  const tes=/comunicazione del dato sulla titolarita effettiva/.test(h)||(/dichiarazione (?:del )?titolare effettivo|titolarita effettiva/.test(h)&&crit>=2);
  const te=cf&&/conflitt\w* (?:di|d') ?interess\w* del (?:titolare effettivo|rappresentante legale|legale rappresentante)|titolare effettivo ?\/ ?(?:rappresentante|legale rappresentante)/.test(h);
  const pers=cf&&(/conflitt\w* (?:di|d') ?interess\w* del personale/.test(h)||!te&&/(?:con il ruolo di|in qualita di) (?:r\.? ?u\.? ?p\b|d\.? ?e\.? ?c\b|responsabile unico del (?:procedimento|progetto)|direttore dell' ?esecuzione)/.test(h));
- const dna=/^.{0,200}dichiarazione di (?:non )?applicabilita'? (?:del )?principio (?:dnsh|do no significant harm)/.test(h);
+ const dnaT=/^.{0,200}dichiarazione di (?:non )?applicabilita'? (?:del )?principio (?:dnsh|do no significant harm)/.test(h);
+ /* DTV-P4 · dichiarazione/attestazione DNSH riconosciuta dal contenuto, prima delle regole su nome file e intestazione (ex-ante → checklist, condizionalità → con).
+    Struttura di checklist (colonne «Elemento di controllo»/«Esito», «verifiche e controlli da condurre», titolo di checklist) esclusa;
+    titolo di un'altra famiglia documentale nelle prime righe: riconoscimento per contenuto non applicato (restano le regole preesistenti);
+    titolo di attestazione delle condizionalità con formula DNSH → scelta manuale; documento obblighi PNRR invariato */
+ const chkT=/elemento di controllo/.test(t)&&/\besito\b/.test(t)||/verifiche e controlli da condurre/.test(t),chk=chkT||/^.{0,300}?(?:check ?-?list|lista di controllo)/.test(h);
+ const oth=/^.{0,300}?\b(?:regolarita amministrativ|doppio finanziament|principi trasversali|ulteriori requisiti|titolarita effettiva|conflitt\w* (?:di|d') ?interess|aggiudicazion|visura)/.test(h);
+ const dnaA=!obb&&!oth&&!chkT&&(/modello (?:di )?attestazione (?:del principio )?dnsh/.test(h)||dnshAtt(t));
+ let dnaN=false;if(!obb&&!oth&&!chk&&/\bdichiara\b/.test(t))for(const m of t.matchAll(/(?:\bdnsh\b|danno significativo|do no significant harm)(?:[^.;]|\.(?=\s?\d)){0,200}?\bnon (?:(?:siano|sia|e|sono|risulta|risulti|risultano|risultino) )?(?:applicabil|pertinent)|(?:\bdnsh\b|danno significativo)(?:[^.;]|\.(?=\s?\d)){0,200}?\bnon si applica/g))
+  {const q=m[0],j=Math.max(q.lastIndexOf('dnsh'),q.lastIndexOf('danno significativo'),q.lastIndexOf('do no significant harm'));if(!DNSH_OTH.test(q.slice(j))&&!DNSH_IF.test(t.slice(Math.max(0,m.index-40),m.index)+' '+q.slice(-90))){dnaN=true;break}}
+ if((dnaA||dnaN)&&!dnaT&&/^.{0,300}?attestazione del rispetto (?:delle |dei )?condizionalita/.test(h))return'';
+ const dna=dnaT||dnaA||dnaN;
  const k=[tes&&'tes',te&&'tea',pers&&'coi',dna&&'dna',obb&&'obb'].filter(Boolean);
  return k.length===1?k[0]:k.length?'':null;
 }
@@ -632,22 +643,31 @@ function naMotivata(text){
  return na?{ok:false,why:'riporta la non applicabilità senza una motivazione riconoscibile'}:{ok:false,why:'non riporta la dicitura di non applicabilità (non applicabile, N/A o simili)'};
 }
 const DNSH_LBL={APPLICABILE:'APPLICABILE',NON_APPLICABILE:'NON APPLICABILE',ASSENTE:'dichiarazione assente',ILLEGGIBILE:'dichiarazione illeggibile',AMBIGUO:'esito non determinabile',DISCORDANTE:'dichiarazioni discordanti'};
-const DNSH_SUBJ=/principio|dnsh|do no significant harm|danno significativo|condizionalita/;
+const DNSH_SUBJ=/principio|dnsh|do no significant harm|danno significativo|condizionalita/,DNSH_OTH=/\b(?:obbligh\w*|requisit\w*|principi trasversali|tagging|parita di genere|indicatori|pubblicita)\b/;
 const DNSH_MK=/\[\s*[x✓✔]?\s*\]|\(\s*[x✓✔]?\s*\)|[☐□○◯❏❑▢☒☑■▣⊠✓✔✗✘\uf020-\uf0ff]|(?:^|\s)x(?=\s)/g,DNSH_PH=/\b(non\s+)?(?:(?:e|sia|risulta|sono)\s+)?applicabil[ei]\b/g;
-const DNSH_VB=/(\bnon\s+)?\b((?:e|sono|risulta|risultano|viene|vengono)\s+)?(?:(?:ritenut|considerat)[oaie]\s+)?(applicabil[ei]|pertinent[ei])\b|(\bnon\s+)?\b(si\s+applica(?:no)?)\b/g;
+const DNSH_VB=/(\bnon\s+)?\b((?:e|sono|siano|sia|risulta|risultano|risulti|risultino|viene|vengono)\s+)?(?:(?:ritenut|considerat)[oaie]\s+)?(applicabil[ei]|pertinent[ei])\b|(\bnon\s+)?\b(si\s+applica(?:no)?)\b/g;
 const DNSH_IF=/\b(?:qualora|caso|laddove|ove|se|ipotesi|eventual\w*|indicare|barrare|specificare|selezionare|scegliere)\b/;
 /* Esito dichiarato in una Dichiarazione di applicabilità/non applicabilità del principio DNSH: A, NA oppure AMB con il motivo */
+/* DTV-P4 · attestazione ministeriale (Allegato 1): «accerta e attesta che l'intervento garantisce il rispetto del principio DNSH».
+   Evidenza di applicabilità solo con almeno due elementi del contesto del modello (schede indicate, check-list ex ante/ex post, risultanze DL/DEC, circolare RGS/MEF);
+   la frase isolata non basta. Non è un'attestazione di conformità verificata dall'app */
+const DNSH_ATT=/\baccerta\s+e\s+attesta\b[\s\S]{0,300}?\b(?:garantisce|garantira|assicura)\s+il\s+rispetto\s+del\s+principio\s+(?:dnsh|do\s+no\s+significant\s+harm|di\s+non\s+arrecare\s+(?:un\s+)?danno\s+significativo)/,
+ DNSH_ATX=[/\bschede?\s+(?:n\.?\s?\d|individuat)/,/\bcheck\s?-?\s?list\s+ex\s?-?\s?ante\b/,/\brisultanze\s+fornite\s+d/,/\bcircolare\s+(?:rgs|mef)/],
+ dnshAtt=s=>DNSH_ATT.test(s)&&DNSH_ATX.filter(r=>r.test(s)).length>=2;
 function dnshText(low){
  const s=low.replace(/non\s+applicabil(?:ita'?|[ei])\s*(?:\/|\bo\b|\boppure\b|\bovvero\b)\s*(?:di\s+)?applicabil(?:ita'?|[ei])/g,' ').replace(/applicabil(?:ita'?|[ei])\s*(?:\/|\bo\b|\boppure\b|\bovvero\b|\be\b)\s*(?:di\s+)?non\s+applicabil(?:ita'?|[ei])/g,' ');
  const h=s.slice(0,300);let na=/dichiarazione\s+(?:di\s+)?non\s+applicabilita'?\s+(?:del\s+)?(?:principio|dnsh|do no)/.test(h),a=/dichiarazione\s+(?:di\s+)?applicabilita'?\s+(?:del\s+)?(?:principio|dnsh|do no)/.test(h);const tit=na||a;let naT=false,aT=false;
  for(const se of s.split(/[.;]\s+|\n\s*\n/)){let m;const re=new RegExp(DNSH_VB.source,'g');
   while((m=re.exec(se))){const neg=!!(m[1]||m[4]),aux=!!(m[2]||m[5]);if(!neg&&(!aux||/pertinent/.test(m[3]||'')))continue;
    const i=m.index;if(DNSH_IF.test(se.slice(Math.max(0,i-60),i)))continue;
-   if(!DNSH_SUBJ.test(se.slice(Math.max(0,i-200),i+m[0].length+80)))continue;
+   /* DTV-P4: per la non applicabilità il soggetto DNSH deve precedere il verbo senza riferimenti ad altri obblighi in mezzo, o seguirlo subito */
+   if(neg){const b=se.slice(Math.max(0,i-200),i),ls=Math.max(-1,...[...b.matchAll(new RegExp(DNSH_SUBJ.source,'g'))].map(x=>x.index+x[0].length));
+    if(ls>=0?DNSH_OTH.test(b.slice(ls)):!DNSH_SUBJ.test(se.slice(i,i+m[0].length+40)))continue}
+   else if(!DNSH_SUBJ.test(se.slice(Math.max(0,i-200),i+m[0].length+80)))continue;
    if(neg)naT=true;else aT=true}}
- na=na||naT;a=a||aT;
+ const aM=dnshAtt(s);na=na||naT;a=a||aT||aM;
  if(na&&a)return{e:'AMB',why:'il testo riporta sia l\'applicabilità sia la non applicabilità del principio'};
- if(na||a)return{e:na?'NA':'A',how:(na?naT:aT)?'dichiarazione testuale':'titolo del documento'};
+ if(na||a)return{e:na?'NA':'A',how:(na?naT:aT)?'dichiarazione testuale':!na&&aM?'attestazione di rispetto del principio DNSH':'titolo del documento'};
  return{e:'AMB',why:tit?'titolo non interpretabile':'nessuna dichiarazione esplicita di applicabilità o non applicabilità del principio'};
 }
 function dnshRead(text){
@@ -1795,7 +1815,7 @@ function xlDna(e,raw,X){
  const pre=/^Dichiarazione DNSH presente ma non leggibile/.test(raw)?'Dichiarazione DNSH non leggibile: verificare a mano l\'esito. ':'';
  if(ds.st==='NON_APPLICABILE'||ds.st==='APPLICABILE'){const L=ds.st==='APPLICABILE'?'applicabile':'non applicabile';
   if(ds.src==='indicazione manuale dell\'operatore')return pre+'DNSH non applicabile per indicazione manuale; dalla dichiarazione l\'esito non è determinabile ('+w(ds.mn.replace(/^.*?non è determinabile \(/,'').replace(/\)$/,''))+').'+pend;
-  return pre+'DNSH '+L+', come da dichiarazione'+(/casella selezionata/.test(ds.src)&&!/dichiarazione testuale/.test(ds.src)?' (casella selezionata)':/titolo del documento/.test(ds.src)&&!/dichiarazione testuale|casella/.test(ds.src)?' (dal solo titolo)':'')+(ds.mn?'; indicazione manuale coerente':'')+'.'+pend}
+  return pre+'DNSH '+L+', come da dichiarazione'+(/casella selezionata/.test(ds.src)&&!/dichiarazione testuale/.test(ds.src)?' (casella selezionata)':/attestazione di rispetto del principio/.test(ds.src)&&!/dichiarazione testuale|casella/.test(ds.src)?' (desunto dall\'attestazione di rispetto del principio)':/titolo del documento/.test(ds.src)&&!/dichiarazione testuale|casella/.test(ds.src)?' (dal solo titolo)':'')+(ds.mn?'; indicazione manuale coerente':'')+'.'+pend}
  if(ds.st==='DISCORDANTE')return pre+(ds.man&&/indicata a mano/.test(ds.why)?'Dichiarazione DNSH applicabile, ma indicata a mano la non applicabilità':'Dichiarazioni DNSH discordanti ('+why(ds.why).replace(/ \((?:dichiarazione testuale|casella selezionata|titolo del documento)\)/g,'')+')')+'. Verifica manuale.';
  if(ds.st==='AMBIGUO')return pre+'Esito DNSH non determinabile: '+w(ds.why)+'. Verifica manuale.';
  if(ds.st==='ILLEGGIBILE')return pre?pre.trim():'Dichiarazione DNSH illeggibile ('+w(ds.why)+'): verificare a mano l\'esito.';
