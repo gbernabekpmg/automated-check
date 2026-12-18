@@ -728,7 +728,7 @@ function dnshApply(P,set){
  if(st==='ASSENTE'){set('dnc.pres','✓','Checklist DNSH rilevata. Non è possibile verificarne la completezza e la corretta compilazione fino all\'acquisizione della Dichiarazione di applicabilità/non applicabilità del principio DNSH. '+sum);set('dnc.nsch','','Giudizio sulla completezza sospeso: verificare la Dichiarazione DNSH (assente)');set('dnc.namot','','Verifica della compilazione sospesa: Dichiarazione di applicabilità/non applicabilità del principio DNSH assente');return}
  set('dnc.pres','✓',sum+'. '+desc);
  if(und){set('dnc.nsch','','Giudizio sulla completezza sospeso: verificare la Dichiarazione DNSH ('+DNSH_LBL[st]+')');set('dnc.namot','','Verifica della compilazione non eseguita: '+(st==='DISCORDANTE'?'dichiarazioni DNSH discordanti ('+ds.why+')':'esito DNSH non determinabile ('+ds.why+')')+'. Verifica manuale necessaria');return}
- if(st==='APPLICABILE'){set('dnc.nsch','','Completezza non determinabile automaticamente: le schede richieste non sono ricavabili in modo automatico (la soglia di 4 schede si applica solo al DNSH non applicabile). Verificare a mano che siano presenti le schede pertinenti');set('dnc.namot','NA','DNSH applicabile: verifica non pertinente');return}
+ if(st==='APPLICABILE'){const DP=dnshDecl(ds,C);if(DP){set('dnc.nsch','',dnshDeclNote(DP));set('dnc.namot','NA','DNSH applicabile: verifica non pertinente');return}set('dnc.nsch','','Completezza non determinabile automaticamente: le schede richieste non sono ricavabili in modo automatico (la soglia di 4 schede si applica solo al DNSH non applicabile). Verificare a mano che siano presenti le schede pertinenti');set('dnc.namot','NA','DNSH applicabile: verifica non pertinente');return}
  if(nS>=4)set('dnc.nsch','✓','Completezza numerica: soddisfatta secondo la regola attualmente configurata nell\'app ('+nS+' schede distinte; 4 richieste se il DNSH non è applicabile)');
  else if(unk)set('dnc.nsch','','Completezza numerica non determinabile: '+nS+' sched'+(nS===1?'a distinta certa':'e distinte certe')+', '+unk+' elemento/i non identificato/i o ambiguo/i. Verifica manuale necessaria');
  else set('dnc.nsch','✗','Set di checklist incompleto: '+nS+' sched'+(nS===1?'a distinta':'e distinte')+' su 4 richieste dalla regola attualmente configurata nell\'app. Verificare le checklist mancanti');
@@ -1178,6 +1178,87 @@ function dnshSum(C){
  if(C.amb.length)t+='. Ambiguità (verifica manuale): '+C.amb.join('; ');
  return t;
 }
+/* DTV-P5 · Schede DNSH dichiarate nell'attestazione applicabile (modello ministeriale: «le Schede individuate come attinenti all'intervento
+   corrispondono a quelle di seguito indicate:») confrontate con le schede rilevate da dnshCount(). Solo informativo: nessun esito automatico.
+   Lettura limitata alla sezione dell'elenco: dalla formula d'ingresso al punto successivo del modello (normativa ambientale, check-list ex ante,
+   evidenze, risultanze, firma); premesse, Circolare, evidenze, segnaposto «Scheda n.x» e numerazioni di elenco esclusi.
+   Schede 1-34 (catalogo disponibile); altri riferimenti espliciti segnalati per verifica manuale, mai considerati schede valide.
+   Regime eventualmente indicato: segnalato, mai usato. Confronto per numero di scheda: R1/R2, varianti, sezioni e file della stessa scheda = una scheda.
+   Più attestazioni: elenchi letti per documento, mai uniti né intersecati; elenchi diversi = discordanza degli elenchi (distinta dall'applicabilità). */
+const DD_MAX=34,
+ DD_ANC=/\bschede\b[^.:]{0,80}?\b(?:individuat\w*|attinent\w*|pertinent\w*)\b[^:]{0,160}?\b(?:di\s+seguito\s+indicat\w*|seguent\w*|sotto\s+indicat\w*|di\s+seguito\s+elencat\w*)[ \t]*:?/,
+ DD_END=/\bl'intervento\s+rispetta\s+la\s+normativa|\bcheck\s?-?\s?list\s+ex\s?-?\s?ante\b|\btutte\s+le\s+ulteriori\s+evidenze|\bil\s+rispetto\s+del\s+principio\s+(?:del\s+)?dnsh\s+risulta|\brisultanze\s+fornite|^[ \t]*(?:data\b.*)?il\s+rup[ \t]*$/m,
+ DD_N='(?:n(?:r|n|um)?\\s*[.°º]?\\s*|numer[oi]\\s*)?',
+ DD_PH=new RegExp('\\bsched[ae]\\s*(?:tecnic[ah]e?\\s*)?'+DD_N+'(?:x(?![a-z0-9])|_{2,}|\\.{3,}|…)','g'),
+ DD_RNG=new RegExp('\\bschede\\s*(?:tecniche\\s*)?'+DD_N+'(?:da(?:lla)?\\s+)?(\\d{1,2})\\s*(?:[-–]|\\ba(?:lla)?\\b)\\s*(\\d{1,2})(?=[ \\t]*(?:$|[;,.)]))','gm'),
+ DD_RNA=new RegExp('\\bscheda\\s*(?:tecnica\\s*)?'+DD_N+'(\\d{1,2})\\s*[-–]\\s*(\\d{1,2})(?=[ \\t]*(?:$|[;,.)]))','gm'),
+ DD_IT=new RegExp('\\bsched[ae]\\s*(?:tecnic[ah]e?\\s*)?'+DD_N+'(\\d{1,2}(?:\\s*(?:,|\\be\\b|\\bed\\b|\\/)\\s*(?:n\\.?\\s*)?\\d{1,2})*)(?![\\d\\/]|[a-z])','g'),
+ DD_UNK=new RegExp('\\bsched[ae]\\s*(?:tecnic[ah]e?\\s*)?'+DD_N+'([^\\s,;:()]+)','g'),
+ DD_REG=/[(\[]?\s*\bregim[ei]\s*(?:n\.?\s*)?[12]\b[^)\]\n]*[)\]]?/gi;
+function dnshDecl1(d){
+ const raw=String(d.text||''),t=raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").toLowerCase(),
+  T=t.length===raw.length?raw:t,a=t.match(DD_ANC),pgl=d.pgl||[],pgOf=o=>{let s=0;for(let i=0;i<pgl.length;i++){s+=pgl[i]+1;if(o<s)return i+1}return pgl.length};
+ if(!a)return{st:'ND',why:'elenco delle schede non individuato nel documento (formula «Schede individuate come attinenti…» assente)',L:[]};
+ const i0=a.index+a[0].length,rest=t.slice(i0),e=rest.search(DD_END),end=e<0?Math.min(rest.length,800):e,w0=rest.slice(0,end),O=T.slice(i0,i0+end);
+ const pg=pgl.length?[...new Set([pgOf(i0),pgOf(i0+Math.max(0,end-1))])]:[];
+ let w=w0;const blank=(m)=>{w=w.slice(0,m.index)+' '.repeat(m[0].length)+w.slice(m.index+m[0].length)},hit=new Set,lnOf=o=>w0.slice(0,o).split('\n').length-1;
+ const L=[],bad=[],amb=[],add=(num,name,o)=>{hit.add(lnOf(o));if(num<1||num>DD_MAX){bad.push('scheda '+num+' (fuori dal catalogo 1-'+DD_MAX+')');return}const x=L.find(y=>y.num===num);if(x){if(name&&!x.name)x.name=name;else if(name&&x.name&&!schCmp(name,x.name))x.inc=name}else L.push({num,name})};
+ const ph=(w0.match(DD_PH)||[]).length;for(const m of [...w0.matchAll(DD_PH)]){hit.add(lnOf(m.index));blank(m)}
+ for(const m of [...w.matchAll(DD_RNG)]){const x=+m[1],y=+m[2];if(x<y&&y-x<DD_MAX){for(let k=x;k<=y;k++)add(k,'',m.index)}else amb.push('intervallo non interpretabile «'+m[0].trim()+'»');hit.add(lnOf(m.index));blank(m)}
+ for(const m of [...w.matchAll(DD_RNA)]){amb.push('numero o intervallo ambiguo «'+m[0].trim()+'»');hit.add(lnOf(m.index));blank(m)}
+ let reg=false;
+ for(const m of [...w.matchAll(DD_IT)]){const ns=m[1].match(/\d{1,2}/g).map(Number),o=m.index+m[0].length,eol=w.indexOf('\n',o);
+  let name='';if(ns.length===1){let tl=O.slice(o,eol<0?O.length:eol);const nx=O.slice((eol<0?O.length:eol)+1).split('\n')[0]||'';
+   if(/^\s*[a-zà-ù]/.test(nx)&&!/\bsched[ae]\b/i.test(nx)&&tl.trim()){tl+=' '+nx.trim();hit.add(lnOf(m.index)+1)}
+   if(DD_REG.test(tl)){reg=true;tl=tl.replace(DD_REG,' ')}DD_REG.lastIndex=0;name=tl.replace(/^[\s\-–—:.)]+/,'').replace(/[\s;,.]+$/,'').replace(/\s+/g,' ').slice(0,90)}
+  ns.forEach(k=>add(k,name,m.index));blank(m)}
+ for(const m of [...w.matchAll(DD_UNK)]){const k=m[1];if(/\d/.test(k)||/^(?:[ivxl]{2,}|[ivl])$/.test(k)){bad.push('«'+O.slice(m.index,m.index+m[0].length).trim()+'» (numerazione non riconosciuta)');hit.add(lnOf(m.index))}}
+ const nm=[];w0.split('\n').forEach((ln,j)=>{const s=ln.trim();if(hit.has(j)||!s||s.length<8||!/[a-z]{4}/.test(s))return;
+  if(/^\d+\s*[.)]?\s*(?:…|\.{2,})?$|^(?:pag(?:ina)?\.?\s*)?\d+\s*(?:di|\/)\s*\d+$/.test(s))return;nm.push(O.split('\n')[j].trim().slice(0,90))});
+ const why=[...bad,...amb,...nm.map(x=>'voce senza numero di scheda «'+x+'»'),...(e<0?['fine dell\'elenco non individuata']:[])];
+ if(!L.length)return{st:'ND',pg,ph,why:why.length?'nessuna scheda riconosciuta ('+why.join('; ')+')':ph?'modello non compilato (solo segnaposto «Scheda n.x»)':'elenco vuoto',L:[],bad,reg};
+ return{st:why.length?'PARZ':'OK',pg,ph,L:L.sort((x,y)=>x.num-y.num),bad,amb,nm,reg,why:why.join('; '),open:e<0};
+}
+function dnshDecl(ds,C){
+ if(!ds||ds.st!=='APPLICABILE'||!C)return null;
+ const E=new Map((ds.decl||[]).map(r=>[r.f,r])),docs=live().filter(x=>x.tipo==='dna').map(d=>{const f=short(d.name),r=E.get(f)||{};
+  if(r.e==='ILL')return{f,st:'ILL',why:'dichiarazione non leggibile ('+r.why+')',L:[]};
+  if(r.e!=='A')return{f,st:'ND',why:'esito della dichiarazione non determinabile: elenco non utilizzato',L:[]};
+  return{f,...dnshDecl1(d)}});
+ const U=docs.filter(x=>x.st==='OK'||x.st==='PARZ'),key=x=>x.L.map(y=>y.num).join(','),disc=U.length>1&&new Set(U.map(key)).size>1;
+ const nums=U.length&&!disc?U[0].L.map(y=>y.num):null,part=docs.some(x=>x.st!=='OK');
+ const R=C.list.filter(x=>x.num),W=C.list.filter(x=>!x.num),unc=[C.nid.length&&C.nid.length+' checklist non leggibil'+(C.nid.length>1?'i':'e')+' o non identificat'+(C.nid.length>1?'e':'a'),W.length&&W.length+' scheda/e rilevata/e senza numero',C.amb.length&&C.amb.length+' ambiguità di identificazione'].filter(Boolean);
+ const match=[],miss=[],nonver=[],inc=[];let extra=[];
+ if(nums){for(const k of nums){const g=R.find(x=>x.num===k);if(g){match.push(k);for(const u of U){const it=u.L.find(y=>y.num===k);if(it&&it.name&&g.name&&!schCmp(it.name,g.name))inc.push({num:k,f:u.f,dn:it.name,rn:g.name})}}else(unc.length?nonver:miss).push(k)}
+  for(const u of U)for(const it of u.L)if(it.inc&&!inc.some(x=>x.num===it.num))inc.push({num:it.num,f:u.f,dn:it.inc,rn:it.name,int:1});
+  extra=R.filter(x=>!nums.includes(x.num)).map(x=>x.num)}
+ return{docs,U,disc,nums,part,match,miss,nonver,extra,inc,R,W,unc,bad:U.flatMap(u=>u.bad||[])};
+}
+const ddJ=a=>a.join(', '),ddPl=(n,a,b)=>n===1?a:b;
+/* nota breve (riga della completezza, riquadro): stato del confronto, mai un giudizio di pertinenza o conformità */
+function dnshDeclBrief(P){
+ if(!P)return null;
+ if(P.disc)return'Elenchi di schede diversi tra le attestazioni ('+P.U.map(u=>u.f+': '+ddJ(u.L.map(y=>y.num))).join('; ')+'): verifica manuale.';
+ if(!P.nums)return'Elenco delle schede dichiarate non determinabile'+(P.docs.length===1&&P.docs[0].why?' ('+P.docs[0].why.replace(/\s*\(.*\)$/,'')+')':'')+': completezza da verificare a mano.';
+ const o=['Schede dichiarate: '+ddJ(P.nums)+(P.part?' (elenco non completamente verificabile)':'')];
+ if(!P.miss.length&&!P.nonver.length)o.push('Tutte le schede dichiarate sono state rilevate');
+ if(P.miss.length)o.push(ddPl(P.miss.length,'Non rilevata: ','Non rilevate: ')+ddJ(P.miss));
+ if(P.nonver.length)o.push(ddPl(P.nonver.length,'Non verificabile: ','Non verificabili: ')+ddJ(P.nonver)+' ('+P.unc.join('; ')+')');
+ o.push(P.extra.length?ddPl(P.extra.length,'Rilevata ma non dichiarata: ','Rilevate ma non dichiarate: ')+ddJ(P.extra):'Nessuna scheda aggiuntiva');
+ if(P.inc.length)o.push('Denominazione da verificare: scheda '+ddJ([...new Set(P.inc.map(x=>x.num))]));
+ if(P.bad.length)o.push('Riferimenti non riconosciuti da verificare');
+ return o.join('. ')+'. Pertinenza e conformità non verificate'+(P.part||P.miss.length||P.nonver.length||P.extra.length||P.inc.length||P.bad.length?'; verifica manuale.':'.');
+}
+/* dettaglio per attestazione (nota originale, foglio «Dettaglio note», riquadro) */
+function dnshDeclDet(P){
+ const d=P.docs.map(x=>'Attestazione '+x.f+(x.pg&&x.pg.length?' p. '+x.pg.join(', '):'')+': '+(x.st==='OK'||x.st==='PARZ'?'schede dichiarate '+x.L.map(y=>y.num+(y.name?' «'+y.name+'»':'')).join(', ')+(x.st==='PARZ'?' – estrazione parziale o ambigua: '+x.why:'')+(x.ph?' – segnaposto non compilati ignorati: '+x.ph:'')+(x.reg?' – regime indicato nell\'elenco, non utilizzato':''):'elenco non determinabile ('+x.why+')'));
+ const r='Schede rilevate nelle checklist: '+(P.R.length?P.R.map(x=>x.lbl+' ('+[...x.files].join(', ')+')').join('; '):'nessuna con numero')+(P.W.length?'; senza numero: '+P.W.map(x=>x.lbl).join('; '):'')+(P.unc.length?'; '+P.unc.join('; '):'');
+ const i=P.inc.map(x=>'Scheda '+x.num+': denominazione dichiarata «'+x.dn+'» ('+x.f+') diversa da «'+x.rn+'»'+(x.int?' nella stessa attestazione':' della checklist rilevata'));
+ return[...d,r,...i];
+}
+function dnshDeclNote(P){
+ return'Schede DNSH dichiarate e rilevate (confronto per numero di scheda: una scheda presente in più regimi, sezioni o file è contata una volta; non attesta pertinenza normativa né conformità). '+dnshDeclBrief(P)+'\n'+dnshDeclDet(P).join('\n')+'\nCompletezza da verificare a mano.';
+}
 /* ---------- nominativi ---------- */
 const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]+/g,' ').split(' ').filter(w=>w.length>1);
 const toks=d=>d._tk||(d._tk=new Set(nrm(d.text)));
@@ -1434,7 +1515,7 @@ function verify(){
  if(live().length||$('#dnshNA').checked){const ds=dnshState(),C=dnshCount(),n=C.nF,nS=C.list.length,unk=C.nid.length+C.amb.length,ko=ds.files.filter(x=>x.ok===false),un=ds.files.filter(x=>x.ok===null),d0=dnshDesc(ds),cn=' · '+(n?dnshSum(C):'checklist DNSH rilevate: 0');
   if((ds.st==='APPLICABILE'||ds.st==='NON_APPLICABILE')&&n){const R=dnshComp(ds,C),c=k=>R.filter(x=>x.e===k).length;line(false,'Checklist DNSH – compilazione preliminare (non attesta la conformità): '+c('REQUISITO_MINIMO_RILEVATO')+' con requisito minimo rilevato, '+c('POSSIBILE_INCOERENZA')+' con possibile incoerenza, '+c('DA_VERIFICARE')+' da verificare, '+c('NON_ESEGUIBILE')+' non eseguibili')}
   if(ds.st==='NON_APPLICABILE')line(nS>=4&&!ko.length&&!un.length,d0+cn+' · completezza numerica: '+(nS>=4?'soddisfatta':unk?'non determinabile (verifica manuale)':n?'set di checklist incompleto':'non soddisfatta')+' ('+nS+' su 4, regola configurata nell\'app)'+(ko.length?' · senza non applicabilità motivata: '+ko.map(x=>x.f).join(', '):'')+(un.length?' · motivazione NA da verificare a mano: '+un.map(x=>x.f).join(', '):''));
-  else if(ds.st==='APPLICABILE')line(n>=1&&!unk,d0+cn+(n?' · completezza da verificare a mano (schede richieste non ricavabili automaticamente)':' (almeno una è sempre richiesta)'));
+  else if(ds.st==='APPLICABILE'){const DP=n?dnshDecl(ds,C):null;line(n>=1&&!unk,d0+cn+(DP?' · schede dichiarate e rilevate: '+dnshDeclBrief(DP).replace(/\.$/,''):n?' · completezza da verificare a mano (schede richieste non ricavabili automaticamente)':' (almeno una è sempre richiesta)'),DP?dnshDeclDet(DP):undefined)}
   else if(ds.st==='ASSENTE')line(false,d0+': richiedere l\'integrazione della Dichiarazione di applicabilità/non applicabilità del principio DNSH'+cn+(n?' (completezza e compilazione non verificabili fino all\'integrazione)':''));
   else line(false,d0+cn+(n?' (completezza e compilazione non verificate automaticamente)':' (almeno una è sempre richiesta)'))}
  out.sort((a,b)=>a[0]-b[0]);
@@ -1799,6 +1880,7 @@ function xlNaMot(e,raw,X){
 }
 /* completezza, motivazione e compilazione sospese o non automatiche: stato operativo; il dettaglio resta nella nota originale */
 function xlDncAlt(id,e,raw,X){let m;
+ if(id==='dnc.nsch'&&/^Schede DNSH dichiarate e rilevate \(/.test(raw))return dnshDeclBrief(dnshDecl(X.ds,X.C));
  if((m=raw.match(/^Verifica della compilazione non eseguita: (dichiarazioni DNSH discordanti|esito DNSH non determinabile) \(/)))return'Sospesa: '+m[1]+'. Verifica manuale.';
  if((m=raw.match(/^Controllo della compilazione sospeso: esito DNSH non determinato \(([^)]*)\)/)))return'Sospeso: esito DNSH non determinato ('+m[1]+').';
  if((m=raw.match(/^Giudizio sulla completezza sospeso: verificare la Dichiarazione DNSH \((.+)\)$/)))return'Sospeso: '+(m[1]==='assente'?'Dichiarazione DNSH assente':m[1])+'.';
