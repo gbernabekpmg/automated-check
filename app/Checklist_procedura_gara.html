@@ -2586,13 +2586,44 @@ function teBlocks(s,unc){const W="[A-Za-zÀ-ÿ'’][A-Za-zÀ-ÿ'’ ]*?",E="(?=\
  ms.forEach((m,i)=>{const n=(m[1]?m[2]+' '+m[1]:m[3]+' '+m[4]).replace(/\s+/g,' ').trim();if(dclOk(n))out.push({n,cf:cfIn(s.slice(m.index,ms[i+1]?ms[i+1].index:m.index+350)),unc:!!unc})});return out}
 function teAdd(L,p){if(!L.some(x=>{const r=tePair(x,p);return r==='cf'||r==='nome'}))L.push(p);return L}
 const teUnread=d=>d.scan||(d.text||'').replace(/\s/g,'').length<200;
+/* DTV-TES modelli precedenti: sezione TES delimitata rispetto a una distinta dichiarazione di assenza di conflitti TE/RL che segue nello stesso testo (documento composito) */
+const TES_CUT=/(?:dichiarazione|attestazione)[^.;]{0,40}?(?:assenza|insussistenza)[^.;]{0,20}?conflitt\w*\s+(?:di|d['’])\s?interess\w*\s+del(?:\/i)?\s+(?:titolar\w*(?:\/i)?\s+effettiv|rappresentante\s+legale|legale\s+rappresentante)/i;
+const teTesCut=T=>{const m=TES_CUT.exec(T);return m&&m.index>200?T.slice(0,m.index):T};
+/* modello precedente/aziendale: titolo «dichiarazione dati titolare effettivo», «Opzione 1/2» senza parentesi, valori compilati prima delle etichette «(nome, cognome)».
+   I modelli ministeriali («Opzione N)») restano sul parser esistente */
+const TEO_LBL=/\(\s*nome\s*,\s*cognome\s*\)/gi,TEO_PRE=/\b(?:nome|cognome|data|luogo|nascita|codice|fiscale|carta|identit\w*|patente|passaporto|specificare|scadenza|rilasciat\w*|opzione|criterio|denominazione|rapporto|partecipazion\w*)\b/i;
+const teOldIs=T=>{const n=T.slice(0,6000).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toLowerCase();
+ return /dichiarazion\w* (?:dei )?dati (?:del |dei )?titolar\w* effettiv|dichiarazioni titolar\w* effettiv/.test(n)&&/Opzione\s*1\b/i.test(T)&&/\(\s*nome\s*,\s*cognome\s*\)/i.test(T)&&!/Opzione\s*[1-4]\s*\)/i.test(T)};
+/* valore del campo = testo immediatamente precedente l'etichetta, dopo l'ultimo a capo o «)» (marcatore «N)» o etichetta precedente); campi vuoti, anche senza trattini, esclusi */
+const teOldVal=(B,i)=>{const g=B.slice(Math.max(0,i-160),i),c=x=>x.replace(/[_.…]+/g,' ').replace(/\s+/g,' ').trim(),v=c(g.split(/\n|\)/).pop());return v||c(g.split(')').pop())};
+function teOldRows(B){const L=[...B.matchAll(TEO_LBL)];return L.map((m,j)=>{const v=teOldVal(B,m.index);
+  if(!v||!/^[A-Za-zÀ-ÿ'’ ]+$/.test(v)||TEO_PRE.test(v)||!dclOk(v))return null;
+  const e=B.slice(m.index,L[j+1]?L[j+1].index:B.length),c=e.search(/\(\s*codice\s+fiscale\s*\)/i);return{n:v,cf:c<0?'':cfIn(teOldVal(e,c)),row:j+1}}).filter(Boolean)}
+function teOld(T,r,m){
+ const end=m?T.slice(m.index).search(/\bDICHIARA\b/):-1,fr=m?T.slice(m.index,end>0?m.index+end:m.index+1500).replace(/\s+/g,' '):'';
+ if(r.dich){const q=fr.match(/(?:nella\s+sua\s+)?qualit\S*\s+di\s+(.{3,120}?)\s+(?:avente\b|della\b|dell['’]|per\b|,)/i);if(q)r.dich.q=q[1].trim()}
+ /* operatore dalla frase dichiarativa; codice fiscale e Registro delle Imprese non usati come P.IVA */
+ const on=(fr.match(/per\s+impegnare\s+(?:la|il|lo|l['’])\s*(.{2,80}?)\s*(?:,|\bnella\b|\bnel\b|\bcon sede\b)/i)||fr.match(/\b(?:della|dell['’])\s*(?:societ\S*|impresa)\s+(.{2,80}?)\s*(?:,|\bcon sede\b|\bP\.?\s?IVA\b)/i)||[])[1]||'',pv=(fr.match(/P\.?\s?IVA\D{0,20}(\d{11})/i)||[])[1]||'';
+ if(/[A-Za-z0-9]{2}/.test(on)||pv)r.oe={n:/[A-Za-z0-9]{2}/.test(on)?on.trim():'',piva:pv};
+ const o1=T.search(/Opzione\s*1\b/i),o2r=T.slice(o1+1).search(/Opzione\s*2\b/i),o2=o2r<0?-1:o1+1+o2r;
+ const N1=T.slice(o1,o2>0?o2:T.length).match(TEO_LBL)||[],N2=o2>0?T.slice(o2).match(TEO_LBL)||[]:[],R1=teOldRows(T.slice(o1,o2>0?o2:T.length)),R2=o2>0?teOldRows(T.slice(o2)):[],both=R1.length&&R2.length;
+ r.crit=both?'':R1.length?'assetto proprietario o controllo':R2.length?'residuale':'';
+ [[R1,'1'],[R2,'2']].forEach(([L,k])=>L.forEach(x=>teAdd(r.te,{n:x.n,cf:x.cf,src:'opzione '+k+', riga '+x.row,unc:!!both||!x.cf})));
+ if(both)r.why.push('modello precedente/aziendale: Opzioni 1 e 2 entrambe compilate: nominativi incerti e criterio non determinabile; adeguatezza del modello da verificare');
+ else if(r.te.length)r.why.push('modello precedente/aziendale: criterio desunto dall\'opzione compilata ('+r.crit+'); adeguatezza del modello e del criterio da verificare');
+ else r.why.push('modello precedente/aziendale: nessun nominativo rilevato automaticamente nelle Opzioni 1 e 2: verificare il documento (il mancato riconoscimento non indica una carenza)');
+ r.why.push('opzioni del modello precedente: Opzione 1 '+(R1.length?'compilata ('+R1.length+(R1.length===1?' riga':' righe')+' su '+N1.length+')':'non compilata')+'; Opzione 2 '+(o2<0?'non rilevata':R2.length?'compilata ('+R2.length+(R2.length===1?' riga':' righe')+' su '+N2.length+')':'non compilata'));
+ for(const t of r.te)if(!t.cf)r.why.push('C.F. non rilevato per '+t.n+': nominativo incerto');
+ if(!r.oe)r.why.push('operatore non rilevato nella frase dichiarativa');
+ if(!r.te.length)r.st='insufficiente';return r}
 /* Comunicazione del dato sulla titolarità effettiva */
 function teCom(d){
- const T=d.text||'',r={f:short(d.name),st:'ok',oe:null,dich:null,crit:'',te:[],why:[]};
+ const T=teTesCut(d.text||''),r={f:short(d.name),st:'ok',oe:null,dich:null,crit:'',te:[],why:[]};
  if(teUnread(d)){r.st='illeggibile';r.why.push(d.scan?'documento scansionato o non leggibile':'testo non estraibile');return r}
  const m=[...T.matchAll(DCL_RX)].find(x=>dclOk(x[1]));
  if(m){const w=T.slice(m.index,m.index+700),q=[["titolare dell'impresa individuale",/titolare\s+dell\W?\s?impresa\s+individuale/i],['legale rappresentante',/legale\s+rappresentante|rappresentante\s+legale/i]].map(([l,rx])=>{const i=w.search(rx);return i<0?null:[l,teMark(w,i)]}).filter(Boolean),on=q.filter(x=>x[1]===true);
   r.dich={n:m[1].trim(),cf:cfIn(T.slice(m.index,m.index+400)),q:on.length===1?on[0][0]:''}}
+ if(teOldIs(T))return teOld(T,r,m);
  const rs=T.match(/Ragione\s+sociale\s*[:.]?\s*([^\n]*?)\s*(?:Sede\s+legale|\n|$)/i),nm=rs?rs[1].replace(/[_.…]{3,}.*$/,'').trim():'',pv=((rs?T.slice(rs.index,rs.index+500):'').match(/P\.?\s?IVA\D{0,20}(\d{11})/i)||[])[1]||'';
  if(/[A-Za-z0-9]{2}/.test(nm)||pv)r.oe={n:/[A-Za-z0-9]{2}/.test(nm)?nm:'',piva:pv};
  const C=[['assetto proprietario',/criterio\s+dell\W?\s?assetto\s+proprietario/i],['controllo',/criterio\s+del\s+controllo/i],['residuale',/criterio\s+residuale/i]].map(([l,rx])=>{const i=T.search(rx);return[l,i<0?undefined:teMark(T,i)]}),con=C.filter(x=>x[1]===true);
@@ -3211,7 +3242,9 @@ function xlDna(e,raw,X){
  if(ds.st==='ILLEGGIBILE')return pre?pre.trim():'Dichiarazione DNSH illeggibile ('+w(ds.why)+'): verificare a mano l\'esito.';
  return null;
 }
-const XL_TEW=[[/^scelta delle opzioni non leggibile.*/,'opzioni non leggibili: nominativi da verificare'],[/^opzioni incompatibili selezionate.*/,'opzioni incompatibili: qualità di TE del dichiarante non attribuita'],[/^struttura delle opzioni non riconosciuta.*/,'struttura delle opzioni non riconosciuta: nominativi da verificare'],[/^nominativi compilati in un'opzione non selezionata.*/,'nominativi in un\'opzione non selezionata non considerati'],[/^nessun TE individuabile.*/,'']];
+const XL_TEW=[[/^scelta delle opzioni non leggibile.*/,'opzioni non leggibili: nominativi da verificare'],[/^opzioni incompatibili selezionate.*/,'opzioni incompatibili: qualità di TE del dichiarante non attribuita'],[/^struttura delle opzioni non riconosciuta.*/,'struttura delle opzioni non riconosciuta: nominativi da verificare'],[/^nominativi compilati in un'opzione non selezionata.*/,'nominativi in un\'opzione non selezionata non considerati'],[/^nessun TE individuabile.*/,''],
+ [/^modello precedente\/aziendale: criterio desunto.*/,'modello aziendale precedente; criterio desunto dall\'opzione compilata. Adeguatezza da verificare'],[/^modello precedente\/aziendale: Opzioni 1 e 2 entrambe.*/,'modello aziendale precedente; Opzioni 1 e 2 entrambe compilate: nominativi incerti. Adeguatezza da verificare'],
+ [/^modello precedente\/aziendale: nessun nominativo.*/,'modello aziendale precedente: nessun TE rilevato automaticamente, verificare il documento'],[/^opzioni del modello precedente:.*/,''],[/^C\.F\. non rilevato per .*/,''],[/^operatore non rilevato nella frase dichiarativa$/,'']];
 const xlTeW=a=>a.map(w=>{for(const[re,s]of XL_TEW)if(re.test(w))return s;return w}).filter(Boolean);
 /* Comunicazione sulla titolarità effettiva */
 function xlTes(e,raw,X){
