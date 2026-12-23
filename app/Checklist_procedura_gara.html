@@ -1224,7 +1224,8 @@ const RX=[
  ['dop',/doppio finanziament/i],
  ['rac',/regolarit\S* amministrativ/i],
  ['tes',/rilevazion\S*.{0,40}titolarit|titolarit\S* effettiv/i,/rilevazion\S*.{0,40}titolarit/i],
- ['tea',/titolar\S* effettiv|allegato\W*8\b/i,/allegato\W*8\b|(?:attestazion|dichiarazion)\S* (?:del )?titolar\S* effettiv/i],
+ /* Micro-patch B: la sola espressione «titolare effettivo» non identifica l'Allegato 8: servono «allegato 8» o il conflitto di interessi associato al titolare effettivo */
+ ['tea',/allegato\W*8\b|conflitt\S*.{0,60}titolar\S* effettiv|titolar\S* effettiv.{0,60}conflitt/i,/allegato\W*8\b|conflitt\S* (?:di |d')?interess\S*.{0,80}titolar\S* effettiv|titolar\S* effettiv.{0,80}conflitt\S* (?:di |d')?interess/i],
  ['obb',/obblighi.{0,60}(pnrr|rendicontazion)/i],
  ['con',/condizionalit/i],
  ['req',/ulteriori requisiti/i],
@@ -1235,6 +1236,13 @@ const RX=[
  ['c52',/allegato\W*5\W2|\b5\.2\b|check\W?list\W*5\W2|check\W?list\W*AQ\b|accordo quadro/i],
  ['c51',/allegato\W*5\W1|\b5\.1\b|check\W?list\W*5\W1|check\W?list.{0,60}(procedur|gara|affidament)/i]
 ];
+/* Micro-patch B: sezione distinta di dichiarazione di assenza di conflitti TE/RL dopo l'inizio del documento (titolo, non semplice citazione).
+   Restituisce la posizione nel testo normalizzato, -1 se assente; nessuna classificazione multipla: la sezione resta da verificare a mano */
+const TEMIX_RX=/(?:dichiarazione|attestazione)[^.;]{0,40}?(?:assenza|insussistenza)[^.;]{0,20}?conflitt\w* (?:di|d') ?interess\w* del(?:\/i)? (?:titolar\w*(?:\/i)? effettiv|rappresentante legale|legale rappresentante)/;
+function teMixAt(t){const m=TEMIX_RX.exec(t);return m&&m.index>200?m.index:-1}
+function teMix(d){if(!d||d.tipo!=='tes'||d.state!=='letto'||d.scan)return null;
+ const n=String(d.text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').toLowerCase(),i=teMixAt(n);if(i<0)return null;
+ return{f:short(d.name),pos:Math.round(100*i/Math.max(1,n.length)),tit:n.slice(i,i+140).replace(/\s+\S*$/,'')}}
 function classify(d){
  if(/ricevut/i.test(d.name.split('/').pop()))return'altro';
  const c=byText(d);if(c!==null)return c;
@@ -1267,7 +1275,10 @@ function byText(d){
  const obb=(obbW||obbC)&&!coiT;
  const cf=!obb&&/conflitt\w* (?:di|d') ?interess/.test(h);
  const crit=[/criterio dell' ?assetto proprietario/,/criterio del controllo/,/criterio residuale/].filter(r=>r.test(t)).length;
- const tes=/comunicazione del dato sulla titolarita effettiva/.test(h)||(/dichiarazione (?:del )?titolare effettivo|titolarita effettiva/.test(h)&&crit>=2);
+ /* Micro-patch B: versioni precedenti o aziendali della comunicazione dei dati TE («dichiarazione dati titolare effettivo», «dichiarazioni titolare effettivo»):
+    titolo con almeno due criteri di individuazione e le opzioni; la sola espressione «titolare effettivo» non basta */
+ const tesO=/dichiarazion\w* (?:dei )?dati (?:del |dei )?titolar\w* effettiv|dichiarazioni titolar\w* effettiv/.test(h)&&crit>=2&&/\bopzione\b/.test(t);
+ const tes=/comunicazione del dato sulla titolarita effettiva/.test(h)||(/dichiarazione (?:del )?titolare effettivo|titolarita effettiva/.test(h)&&crit>=2)||tesO;
  const te=cf&&/conflitt\w* (?:di|d') ?interess\w* del (?:titolare effettivo|rappresentante legale|legale rappresentante)|titolare effettivo ?\/ ?(?:rappresentante|legale rappresentante)/.test(h);
  const pers=cf&&(/conflitt\w* (?:di|d') ?interess\w* del personale/.test(h)||!te&&/(?:con il ruolo di|in qualita di) (?:r\.? ?u\.? ?p\b|d\.? ?e\.? ?c\b|responsabile unico del (?:procedimento|progetto)|direttore dell' ?esecuzione)/.test(h));
  const dnaT=/^.{0,200}dichiarazione di (?:non )?applicabilita'? (?:del )?principio (?:dnsh|do no significant harm)/.test(h);
@@ -1282,7 +1293,8 @@ function byText(d){
   {const q=m[0],j=Math.max(q.lastIndexOf('dnsh'),q.lastIndexOf('danno significativo'),q.lastIndexOf('do no significant harm'));if(!DNSH_OTH.test(q.slice(j))&&!DNSH_IF.test(t.slice(Math.max(0,m.index-40),m.index)+' '+q.slice(-90))){dnaN=true;break}}
  if((dnaA||dnaN)&&!dnaT&&/^.{0,300}?attestazione del rispetto (?:delle |dei )?condizionalita/.test(h))return'';
  const dna=dnaT||dnaA||dnaN;
- const k=[tes&&'tes',te&&'tea',pers&&'coi',dna&&'dna',obb&&'obb'].filter(Boolean);
+ /* Micro-patch B: modello composito (comunicazione TE seguita da una distinta dichiarazione di assenza di conflitti TE): la comunicazione prevale come tipologia primaria */
+ const k=[tes&&'tes',te&&!(tes&&teMixAt(t)>0)&&'tea',pers&&'coi',dna&&'dna',obb&&'obb'].filter(Boolean);
  return k.length===1?k[0]:k.length?'':null;
 }
 const CUPRX=/\b[A-Z]\d{2}[A-Z]\d{2}[0-9A-Z]{9}\b/g;
@@ -1401,6 +1413,10 @@ function propose(){
  const te=teCheck();
  if(te.note)set('coi.te',te.e,te.note);
  if(te.tes&&P['tes.pres'])P['tes.pres'].n=te.tes;
+ /* Micro-patch B: modello composito → nota nella comunicazione; Allegato 8 non caricato → verifica manuale invece di assenza certa (mai esito positivo automatico) */
+ {const MX=live().map(teMix).filter(Boolean);if(MX.length){
+  if(P['tes.pres'])P['tes.pres'].n=(P['tes.pres'].n?P['tes.pres'].n+'\n':'')+'Modello composito: '+MX.map(m=>m.f+' contiene anche una sezione distinta di dichiarazione di assenza di conflitti di interessi TE («'+m.tit+'…», a circa il '+m.pos+'% del testo)').join('; ')+'. Tipologia primaria: comunicazione TE; la sezione aggiuntiva non è classificata né controllata automaticamente: verifica manuale.';
+  if(P['tea.pres']&&P['tea.pres'].e==='✗'&&!live().some(x=>x.tipo==='tea'&&x.state!=='errore'))P['tea.pres']={e:'',n:'Nessun file classificato come attestazione del titolare effettivo (Allegato 8); possibile dichiarazione contenuta nel modello composito '+MX.map(m=>m.f).join(', ')+' (classificato come comunicazione TE): verifica manuale, nessun esito automatico.'}}}
  if(te.tea5&&P['tea.pres'])P['tea.pres'].n=te.tea5;
  if(P['tea.firma']){const sg=live().filter(x=>x.tipo==='tea'&&x.state==='letto'&&!teUnread(x)).map(teAtt).map(a=>a.f+': '+a.sig);if(sg.length)P['tea.firma'].n=(P['tea.firma'].n?P['tea.firma'].n+'\n':'')+'Dichiarante/firmatario: '+sg.join('; ')}
  if(te.rupCoi===false&&P['coi.firma']&&!P['coi.firma'].e){
@@ -3325,7 +3341,8 @@ function xlBrief(id,e,raw,X,ctx){
   else if(id==='dnc.namot'&&raw&&(b=xlNaMot(e,raw,X))!==null);
   else if(/^dnc\.(nsch|namot|comp)$/.test(id)&&raw&&(b=xlDncAlt(id,e,raw,X))!==null);
   else if(id==='dna.pres'&&raw&&/Esito DNSH: |Dichiarazione di applicabilità\/non applicabilità del principio DNSH non rilevata|Dichiarazione DNSH presente ma non leggibile/.test(raw))b=xlDna(e,raw,X);
-  else if(id==='tes.pres'&&raw&&e!=='✗')b=xlTes(e,raw,X);
+  else if(id==='tes.pres'&&raw&&e!=='✗')b=[xlTes(e,raw,X),/\nModello composito: |^Modello composito: /.test(raw)&&'Modello composito: contiene anche dichiarazione di assenza conflitto TE. Verifica manuale.'].filter(Boolean).join(' ')||null;
+  else if(id==='tea.pres'&&raw&&/^Nessun file classificato come attestazione del titolare effettivo \(Allegato 8\); possibile dichiarazione/.test(raw))b='Possibile dichiarazione di assenza conflitto TE nel modello composito. Verifica manuale.';
   else if(id==='tea.pres'&&raw&&e!=='✗')b=xlTea(e,raw,X);
   else if(id==='coi.te'&&raw)b=xlCoiTe(e,raw,X);
   else if(id==='rac.pres'&&raw&&/^Varianti RAC riconosciute dal contenuto/.test(raw))b=xlRac();
