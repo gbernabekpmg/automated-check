@@ -1298,7 +1298,10 @@ function byText(d){
  const TEMI=[/regolarita amministrativo ?-? ?contabil/,/titolar\w* effettiv/,/conflitt\w* (?:di|d') ?interess/,/doppio finanziament|addizionalita/,/condizionalita/,/ulteriori requisiti/,/\bdnsh\b|danno significativo/,/principi trasversali/];
  const obbC=iD>=0&&!/regolarita amministrativ|doppio finanziament|condizionalita|ulteriori requisiti|principi trasversali|dnsh|danno significativo|titolar\w* effettiv|conflitt\w* (?:di|d') ?interess|check ?list|aggiudicazion|visur/.test(hd)
   &&/^.{0,160}?\b1 ?[.)] ?di (?:aver|avere|assicurare|garantire)\b/.test(body)&&(body.match(/(?:^|\s)\d{1,2} ?[.)] ?di (?:aver|avere|assicurare|garantire)\b/g)||[]).length>1&&/rendicontazion|rendiconto/.test(body)&&TEMI.filter(r=>r.test(body)).length>1;
- const obb=(obbW||obbC)&&!coiT;
+ /* DTV-ATT: struttura del modello ministeriale senza titolo estratto: ANAGRAFICA PROGETTO con almeno due codici (misura, PRATT, convenzione, soggetto attuatore)
+    e dichiarazione del RUP su almeno quattro temi di voci diverse; un singolo tema o una parola chiave non bastano */
+ const obbA=/anagrafica (?:del )?progetto/.test(t)&&[/codice misura/,/codice pratt/,/codice convenzione/,/codice soggetto attuatore/].filter(r=>r.test(t)).length>=2&&iD>=0&&TEMI.filter(r=>r.test(body)).length>=4;
+ const obb=(obbW||obbC||obbA)&&!coiT;
  const cf=!obb&&/conflitt\w* (?:di|d') ?interess/.test(h);
  const crit=[/criterio dell' ?assetto proprietario/,/criterio del controllo/,/criterio residuale/].filter(r=>r.test(t)).length;
  /* Micro-patch B: versioni precedenti o aziendali della comunicazione dei dati TE («dichiarazione dati titolare effettivo», «dichiarazioni titolare effettivo»):
@@ -1319,8 +1322,28 @@ function byText(d){
   {const q=m[0],j=Math.max(q.lastIndexOf('dnsh'),q.lastIndexOf('danno significativo'),q.lastIndexOf('do no significant harm'));if(!DNSH_OTH.test(q.slice(j))&&!DNSH_IF.test(t.slice(Math.max(0,m.index-40),m.index)+' '+q.slice(-90))){dnaN=true;break}}
  if((dnaA||dnaN)&&!dnaT&&/^.{0,300}?attestazione del rispetto (?:delle |dei )?condizionalita/.test(h))return'';
  const dna=dnaT||dnaA||dnaN;
+ /* DTV-ATT: attestazioni dop, con, req, pri dal contenuto. Titolo nell'intestazione (prima di «sottoscritto», «dichiara», «dato atto»), confermato dalla dichiarazione
+    effettiva del RUP o dagli elementi propri del modello; senza titolo, dichiarazione effettiva + elementi propri + schema regionale («Dato atto che…», «Rendiconto n.»).
+    La struttura regionale comune a con, req e pri non distingue da sola; i riferimenti agli stessi temi in altre attestazioni (es. obb) non bastano;
+    titolo da solo o evidenze insufficienti → regole preesistenti; più tipologie riconosciute → scelta manuale */
+ const hc=h.search(/\b(?:il|la)(?: ?\/ ?(?:il|la))? sottoscritt|\bdichiara\b|\bdato atto\b/),hT=(hc<0?h:h.slice(0,hc)).slice(0,500);
+ const regS=/\bdato atto che\b/.test(t)&&/oggetto del rendiconto|rendiconto n\b|rendiconto n ?\./.test(t);
+ const othT=/\b(?:regolarita amministrativ|titolarita effettiva|conflitt\w* (?:di|d') ?interess|aggiudicazion|visura|check ?-?list)/.test(hT);
+ const dopT=/(?:dichiarazione|attestazione)[^.]{0,80}?assenza (?:di |del )?doppio finanziament/.test(hT),dopD=/non hanno beneficiato di altri finanziamenti|rimborsat\w* due volte/.test(t);
+ const dop=dopT&&(dopD||/atto di notorieta/.test(t))||!dopT&&!obb&&!othT&&dopD&&/atto di notorieta/.test(t)&&/\bdichiara\b/.test(t);
+ const conT=/(?:attestazione|dichiarazione) (?:del )?rispetto (?:delle )?condizionalita/.test(hT),conD=/di aver (?:verificato e )?rispettato[^.;]{0,120}?condizionalita/.test(t),conS=[/\bgantt\b/,/indicazioni di costo/,/modalita'? di acquisto/].filter(r=>r.test(t)).length>=2;
+ const con=conT&&(conD||conS)||!conT&&!othT&&conD&&conS&&regS;
+ const reqT=/(?:attestazione|dichiarazione) (?:del )?rispetto (?:degli )?ulteriori requisiti/.test(hT),reqD=/di aver rispettato (?:gli )?ulteriori requisiti/.test(t),reqS=/indicatori comuni/.test(t)&&/\btagging\b/.test(t);
+ const req=reqT&&(reqD||reqS)||!reqT&&!othT&&reqD&&reqS&&regS;
+ const priT=/(?:attestazione|dichiarazione) (?:del )?rispetto (?:dei )?principi trasversali/.test(hT),priD=/di aver rispettato i principi trasversali/.test(t),priS=/parita'? di genere/.test(t)&&/\bgiovani\b/.test(t);
+ const pri=priT&&(priD||priS)||!priT&&!othT&&priD&&priS&&regS;
+ const atw=(T,D,S,st)=>T?'titolo del modello'+(D?' e dichiarazione del RUP':'')+(S?' ed elementi propri del modello ('+S+')':''):'dichiarazione del RUP ed elementi propri del modello ('+S+') nello schema regionale, senza titolo estratto';
+ const AT={dop:dop&&(dopT?atw(dopT,dopD,dopD?'':'atto di notorietà'):'dichiarazione di assenza di doppio finanziamento in atto di notorietà, senza titolo estratto'),con:con&&atw(conT,conD,conS?'Gantt, costi, modalità di acquisto':'')+(/annex alla cid|operational arrangements/.test(t)?'; formula v02 (requisiti e obblighi PNRR, Annex alla CID, Operational Arrangements)':conD?'; formula del 21/03/2024':''),
+  req:req&&atw(reqT,reqD,reqS?'indicatori comuni e tagging':''),pri:pri&&atw(priT,priD,priS?'parità di genere e politiche per i giovani':''),
+  obb:obb&&(obbS||obbW?'titolo del modello':obbA?'anagrafica di progetto e dichiarazione su più temi, senza titolo estratto':'dichiarazione in prima persona su più temi con finalità di rendicontazione, senza titolo estratto')};
  /* Micro-patch B: modello composito (comunicazione TE seguita da una distinta dichiarazione di assenza di conflitti TE): la comunicazione prevale come tipologia primaria */
- const k=[tes&&'tes',te&&!(tes&&teMixAt(t)>0)&&'tea',pers&&'coi',dna&&'dna',obb&&'obb'].filter(Boolean);
+ const k=[tes&&'tes',te&&!(tes&&teMixAt(t)>0)&&'tea',pers&&'coi',dna&&'dna',obb&&'obb',dop&&'dop',con&&'con',req&&'req',pri&&'pri'].filter(Boolean);
+ d.atk=k.length===1&&AT[k[0]]?{t:k[0],w:AT[k[0]]}:k.some(x=>AT[x])?{t:'',k,w:'elementi di più tipologie ('+k.join(', ')+'): tipologia da scegliere manualmente'}:null;
  return k.length===1?k[0]:k.length?'':null;
 }
 const CUPRX=/\b[A-Z]\d{2}[A-Z]\d{2}[0-9A-Z]{9}\b/g;
@@ -1370,7 +1393,13 @@ function unsApply(P){for(const d of CL.docs){const U=unsF(d.id),pid=d.id+'.pres'
   /* assenza falsa → presenza in formato non supportato (✗ mantenuta: integrazione necessaria); DNSH: solo nota, logiche dei candidati invariate */
   if(!F.length&&P[pid].e==='✗'&&d.id!=='dna'&&d.id!=='dnc')P[pid]={e:'✗',n:unsN(U)};
   else P[pid].n=(P[pid].n?P[pid].n+'\n':'')+(F.length?'Presente anche un file della stessa tipologia in formato non supportato ('+unsFm(U)+'), non analizzato: nessun esito aggiuntivo.':'File candidato presente in formato non supportato ('+unsFm(U)+'): non analizzato. Richiedere PDF, anche firmato digitalmente.')+UNS_EV+U.map(unsEv).join(' · ')}}
-const CG_EV='Riconoscimento della checklist (dettaglio): ';
+const CG_EV='Riconoscimento della checklist (dettaglio): ',AT_EV='Riconoscimento dell\'attestazione (dettaglio): ';
+/* DTV-ATT: evidenza del riconoscimento di obb, dop, con, req e pri solo nel Dettaglio note (nessuna nota positiva aggiuntiva nell'Excel) */
+function atApply(P){for(const id of['obb','dop','con','req','pri']){const pid=id+'.pres',F=live().filter(x=>x.tipo===id&&x.state!=='errore');if(!P[pid])continue;
+  /* file con elementi di più tipologie, non ancora classificato dall'operatore: assenza non certa → esito vuoto (verifica manuale), mai ✓ automatico */
+  if(!F.length){const A=live().filter(x=>!x.tipo&&x.state!=='errore'&&x.atk&&x.atk.t===''&&x.atk.k.includes(id));
+   if(A.length&&P[pid].e==='✗')P[pid]={e:'',n:'Possibile attestazione in un file con elementi di più tipologie: tipologia da confermare manualmente.\n'+AT_EV+A.map(x=>short(x.name)+': '+x.atk.w).join(' · ')};continue}
+  P[pid].n=(P[pid].n?P[pid].n+'\n':'')+AT_EV+F.map(x=>short(x.name)+': '+(x.scan?'documento scansionato: tipologia non verificata sul contenuto':x.atk&&x.atk.t===x.tipo?x.atk.w:x.atk&&x.atk.t===''?'tipologia assegnata manualmente ('+x.atk.w.replace(/: tipologia da scegliere manualmente$/,'')+')':'tipologia dal nome del file, dall\'intestazione o assegnata manualmente; struttura del modello non riconosciuta')).join(' · ')}}
 function propose(){
  const P={},M={},cup=up($('#cup').value),cig=up($('#cig').value),rup=rupOf(cup),RD=rupDecl(),dr=RD.dr;
  const set=(id,e,n='')=>{P[id]={e,n}};
@@ -1477,7 +1506,7 @@ function propose(){
  }
  /* DTV-COI: varianti e note informative (presenza, CUP/CIG, firme); esiti invariati */
  coiApply(P);
- unsApply(P);
+ unsApply(P);atApply(P);
  return{P,M};
 }
 /* ---------- DNSH non applicabile ---------- */
@@ -3439,7 +3468,7 @@ function xlRac(){
  return o.join(' ');
 }
 function xlBrief(id,e,raw,X,ctx){
- if(raw&&raw.includes(CG_EV)){const bs=raw.split('\n').filter(l=>!l.startsWith(CG_EV)).join('\n');return{n:bs.trim()?xlBrief(id,e,bs,X,ctx).n:'',s:true}}
+ if(raw&&(raw.includes(CG_EV)||raw.includes(AT_EV))){const bs=raw.split('\n').filter(l=>!l.startsWith(CG_EV)&&!l.startsWith(AT_EV)).join('\n');return{n:bs.trim()?xlBrief(id,e,bs,X,ctx).n:'',s:true}}
  if(raw&&raw.includes(UNS_EV)){const L=raw.slice(0,raw.indexOf(UNS_EV)).split('\n'),sh=L.pop(),bs=L.join('\n'),r=bs?xlBrief(id,e,bs,X,ctx).n:'';return{n:[r,sh].filter(Boolean).join(' '),s:true}}
  const[di,k]=id.split('.'),d=CL.docs.find(x=>x.id===di);let b=null;
  try{
