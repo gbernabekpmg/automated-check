@@ -1181,7 +1181,7 @@ async function ingest(file,pre){
   if(d.ext==='p7m'&&f==='pdf')d.warn=MSG.p7pdf;
   for(let g=0;g<4&&(f==='cms'||f==='cms64');g++){
    if(f==='cms64'){const t=new TextDecoder().decode(b).replace(/-----[^-]+-----/g,'').replace(/\s+/g,'');b=Uint8Array.from(atob(t),c=>c.charCodeAt(0))}
-   const r=await cades(b);d.sigs.push(...r.sigs);if(!r.content){det=true;break}b=r.content;nm=nm.replace(/\.p7m$/i,'');f=d.pfmt=sniff(b);
+   const r=await cades(b);d.sigs.push(...r.sigs);if(!r.content){det=true;break}b=r.content;nm=nm.replace(/\.p7m$/i,'');f=d.pfmt=sniff(b);d.nenv=(d.nenv||0)+1;
   }
   /* firme CAdES già in d.sigs: restano anche se il contenuto non è PDF */
   const inb=d.pfmt?'Busta P7M letta (firme conservate), contenuto '+FMTN[f]+'. ':'';
@@ -1191,10 +1191,10 @@ async function ingest(file,pre){
    await readPdf(d,b);d.state='pronto'}
   else if(det)vm(MSG.det);
   else if(f==='jpeg'||f==='png'||f==='tiff'){d.blob=d.pfmt?new Blob([b]):file;vm(inb+MSG.img)}
-  else if(f==='office'){d.chk='INTEGRAZIONE_RICHIESTA';d.state='errore';d.err=inb+MSG.off+(d.pfmt?' Il documento firmato deve essere un PDF.':'')}
+  else if(f==='office'){d.ofmt=ofx(b);d.chk='INTEGRAZIONE_RICHIESTA';d.state='errore';d.err=(d.pfmt?'Busta P7M letta (firme conservate), contenuto '+d.ofmt+'. ':'')+'Formato non supportato ('+unsD(d)+'). Richiedere PDF, anche firmato digitalmente.'}
   else vm(inb+MSG.unk)
  }catch(e){d.state='errore';d.err='lettura non riuscita: '+(e.message||e)}
- finally{if(d.state==='pronto'){d.tipo=MODE==='G'?'':classify(d);d.state='letto'}if(MODE==='G'){gRender();gFill();tabsDraw()}else{markDups();renderDocs();autoFill()}}
+ finally{if(d.state==='pronto'){d.tipo=MODE==='G'?'':classify(d);d.state='letto'}else if(d.state==='errore'&&d.chk==='INTEGRAZIONE_RICHIESTA'&&MODE!=='G')d.ind=fnTipo(d);if(MODE==='G'){gRender();gFill();tabsDraw()}else{markDups();renderDocs();autoFill()}}
 }
 /* lettura dei byte; solo per NotFoundError/NotReadableError (tipici di OneDrive) altri 2 tentativi dopo ~0,5 s e ~1,5 s */
 const accErr=e=>/^Not(Found|Readable)Error$/.test(e&&e.name);
@@ -1326,6 +1326,24 @@ function special(d){
 /* ---------- precompilazione ---------- */
 const EXP={obb:2,rac:4,coi:2,dop:2,dnc:2,pri:2};
 const isAQ=g=>/ACCORDO QUADRO|CONVENZIONE/i.test((g?.mod||'')+' '+(g?.proc||''));
+/* Micro-patch C: documenti in formato non supportato (Office, anche in buste CAdES annidate). Distinti da assenti e illeggibili; nessun parser Office.
+   Tipologia candidata = classificazione manuale (d.tipo) oppure indicativa dal solo nome del file (d.ind, non prova della tipologia); mai conteggiati come analizzati */
+function ofx(b){if(mg(b,0,0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1))return'DOC/XLS (Office 97-2003)';if(mg(b,0,0x7b,0x5c,0x72,0x74,0x66))return'RTF';
+ const t=latin1(b.subarray(0,65536));return/word\//.test(t)?'DOCX':/xl\//.test(t)?'XLSX':/ppt\//.test(t)?'PPTX':/opendocument/.test(t)?'ODF':'Office'}
+const unsD=d=>(d.ofmt||'Office')+(d.pfmt||d.sigs.some(s=>s.kind!=='Marca temporale')?' firmato':'');
+function fnTipo(d){const n=d.name.split('/').pop();if(/ricevut/i.test(n))return'altro';
+ const fn=n.replace(/\.(pdf|p7m|docx?|xlsx?|pptx?|od[tsp]|rtf)(?=$|[._\s-])/gi,'').replace(/[_-]+/g,' ');for(const[id,rx]of RX)if(rx.test(fn))return id;return''}
+const UNS_EV='\nEvidenze per file (formato non supportato): ';
+const unsF=id=>live().filter(x=>x.state==='errore'&&x.chk==='INTEGRAZIONE_RICHIESTA'&&(x.tipo||x.ind)===id);
+const unsEv=d=>{const n=d.sigs.filter(s=>s.kind!=='Marca temporale').length;return short(d.name)+': contenuto '+(d.ofmt||'Office')+(d.pfmt?' in busta P7M CAdES'+(d.nenv>1?' annidata su '+d.nenv+' livelli':'')+' ('+n+(n===1?' firma conservata':' firme conservate')+')':' non firmato')+'; tipologia '+(d.tipo?'assegnata manualmente':'indicativa dal nome del file, non verificata sul contenuto')};
+const unsFm=U=>[...new Set(U.map(unsD))].join(', ');
+const unsN=U=>'File candidato presente in formato non supportato ('+unsFm(U)+'). Richiedere PDF, anche firmato digitalmente.'+UNS_EV+U.map(unsEv).join(' · ');
+function unsApply(P){for(const d of CL.docs){const U=unsF(d.id),pid=d.id+'.pres';if(!P[pid])continue;
+  const F=live().filter(x=>x.tipo===d.id&&x.state!=='errore'),cl=d.id==='c51'||d.id==='c52',oth=d.id==='c51'?'c52':'c51',me=d.id==='c51'?'5.1':'5.2',ot=d.id==='c51'?'5.2':'5.1';
+  if(!U.length){if(cl&&!F.length&&P[pid].e==='✗'&&unsF(oth).length)P[pid].n='Nessuna checklist Allegato '+me+' leggibile; file candidato Allegato '+ot+' presente in formato non supportato ('+unsFm(unsF(oth))+'): vedi la riga dell\'Allegato '+ot+'.';continue}
+  /* assenza falsa → presenza in formato non supportato (✗ mantenuta: integrazione necessaria); DNSH: solo nota, logiche dei candidati invariate */
+  if(!F.length&&P[pid].e==='✗'&&d.id!=='dna'&&d.id!=='dnc')P[pid]={e:'✗',n:unsN(U)};
+  else P[pid].n=(P[pid].n?P[pid].n+'\n':'')+(F.length?'Presente anche un file della stessa tipologia in formato non supportato ('+unsFm(U)+'), non analizzato: nessun esito aggiuntivo.':'File candidato presente in formato non supportato ('+unsFm(U)+'): non analizzato. Richiedere PDF, anche firmato digitalmente.')+UNS_EV+U.map(unsEv).join(' · ')}}
 function propose(){
  const P={},M={},cup=up($('#cup').value),cig=up($('#cig').value),rup=rupOf(cup),RD=rupDecl(),dr=RD.dr;
  const set=(id,e,n='')=>{P[id]={e,n}};
@@ -1426,6 +1444,7 @@ function propose(){
  }
  /* DTV-COI: varianti e note informative (presenza, CUP/CIG, firme); esiti invariati */
  coiApply(P);
+ unsApply(P);
  return{P,M};
 }
 /* ---------- DNSH non applicabile ---------- */
@@ -2834,7 +2853,7 @@ function renderDocs(){if(MODE==='G')return gRender();
   if(d.dup)sel.disabled=true;
   const nm=d.name.split('/').pop(),tags=[];
   if(d.state==='lettura')tags.push(el('span',{},'lettura…'));
-  else if(d.state==='errore')tags.push(el('span',{class:'tag bad'},d.err));
+  else if(d.state==='errore'){tags.push(el('span',{class:'tag bad'},d.err));if(d.ind&&!d.tipo)tags.push(el('span',{class:'tag scan'},'tipologia indicativa dal nome del file: '+((TIPI.find(x=>x[0]===d.ind)||[,d.ind])[1])+' (da confermare)'))}
   else{
    if(d.pages)tags.push(el('span',{},d.pages+' pag.'));
    if(d.warn)tags.push(el('span',{class:'tag scan',title:d.warn},'.p7m con contenuto PDF: verificare tipo di firma'));
@@ -3361,6 +3380,7 @@ function xlRac(){
  return o.join(' ');
 }
 function xlBrief(id,e,raw,X,ctx){
+ if(raw&&raw.includes(UNS_EV)){const L=raw.slice(0,raw.indexOf(UNS_EV)).split('\n'),sh=L.pop(),bs=L.join('\n'),r=bs?xlBrief(id,e,bs,X,ctx).n:'';return{n:[r,sh].filter(Boolean).join(' '),s:true}}
  const[di,k]=id.split('.'),d=CL.docs.find(x=>x.id===di);let b=null;
  try{
   if(k==='firma'&&di==='dnc'&&raw)b=xlFirmaDnc(e,raw,X);
