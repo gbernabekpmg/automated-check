@@ -1408,6 +1408,8 @@ function propose(){
   else if(RD.st==='D')P['coi.firma']={e:'',n:'Più dichiaranti si qualificano come RUP ('+RD.ru.map(g=>g.n+': '+g.f.join(', ')).join('; ')+'); nessuna attestazione del RUP da elenco '+rup+'. Verifica manuale necessaria.'};
   else P['coi.firma']={e:'✗',n:'Manca l\'attestazione del RUP '+rup+' tra le dichiarazioni di conflitto di interessi'};
  }
+ /* DTV-COI: varianti e note informative (presenza, CUP/CIG, firme); esiti invariati */
+ coiApply(P);
  return{P,M};
 }
 /* ---------- DNSH non applicabile ---------- */
@@ -2448,6 +2450,76 @@ function racDet(R){
   +(o.rc.length?'; richiami a note/attestazioni di: '+o.rc.join(', ')+(o.nprot||o.nph?' (estremi compilati '+o.nprot+', da compilare '+o.nph+')':''):'')
   +'; firme: '+(o.ns||o.ko?(o.ns+o.ko)+' firm'+(o.ns+o.ko===1?'a':'e')+' digital'+(o.ns+o.ko===1?'e':'i')+' ('+o.kinds.join(', ')+')'+(o.who.length?', firmatari identificati: '+o.who.join('; '):'')+(o.un?', '+o.un+' con firmatario non identificato':'')+(o.ko?', '+o.ko+' con impronta diversa':'')+(o.ndI?', '+o.ndI+' con integrità non determinabile':'')+'; controllo di integrità solo sull\'impronta, '+XL_LIM:o.chk?'verifica della firma digitale non eseguibile ('+o.chk+')':'nessuna firma digitale rilevata (non esclude una firma autografa)')
   +(o.ts?'; '+o.ts+' marca temporale non conteggiata come firma':'')+(o.sd==='no'?'; firmatari identificati diversi dal dichiarante: da verificare (nessun ruolo attribuito ai firmatari)':o.sd==='si'?'; dichiarante tra i firmatari identificati':'')).join('\n')}
+/* DTV-COI: varianti della famiglia coi riconosciute dal contenuto e dalla struttura (mai dal nome del file né dalle firme), solo informative.
+   Esiti di presenza, CUP/CIG, firme, RUP/DEC e titolari effettivi invariati (decisione dell'utente): un'integrativa non sostituisce la principale,
+   la dichiarazione GEF non vale come RUP/DEC, nessun ruolo attribuito ai firmatari, nessuna esenzione CUP/CIG per il modello GEF */
+function coiRole(r){
+ const t=RAC_LOW(r).replace(/\(es\.[^)]*\)/g,' ');if(!/[a-z]{3}/.test(t.replace(/\b(?:es|ecc)\b/g,'')))return'nr';
+ const gef=/economico[ -]?finanziari|gestione economico|\bgef\b|\bsef\b/.test(t),rup=/\br\.? ?u\.? ?p\b|responsabile unico del (?:procedimento|progetto)/.test(t),dec=/\bd\.? ?e\.? ?c\b|direttore dell' ?esecuzione/.test(t);
+ return gef?'gef':rup&&dec?'amb':rup?'RUP':dec?'DEC':'altro'}
+/* righe della tabella delle integrative: un CUP apre una riga, il primo CIG successivo la completa; ruolo RUP/DEC per riga se indicato.
+   Classificazione: procedura corrente (codici presenti uguali a quelli della procedura), altra procedura (CUP e CIG entrambi diversi), contesto non determinabile (resto) */
+function coiRows(x,C,G){
+ const T=String(x.text||'').toUpperCase(),i=T.search(/\bCUP\b[\s|]{0,12}\bCIG\b/);if(i<0)return null;
+ const r0=T.slice(i).replace(/^\bCUP\b[\s|]{0,12}\bCIG\b/,''),e=r0.search(/CON RIFERIMENTO AI SOGGETTI|VISTA LA NORMATIVA|\bDICHIARA\b|LUOGO E DATA/),Rg=e<0?r0:r0.slice(0,e),rows=[];let cur=null;
+ for(const m of Rg.matchAll(/\b[A-Z]\d{2}[A-Z]\d{2}[0-9A-Z]{9}\b|(?<![0-9A-Z])[0-9A-Z]{10}(?![0-9A-Z])/g)){const c=m[0];
+  if(c.length===15){cur={u:c,g:'',i:m.index};rows.push(cur)}else if(CIGV(c)){if(cur&&!cur.g)cur.g=c;else{cur={u:'',g:c,i:m.index};rows.push(cur)}}}
+ rows.forEach((r,k)=>{const w=Rg.slice(r.i,k+1<rows.length?rows[k+1].i:Rg.length),ro=w.match(/\b(RUP|DEC)\b/g);r.r=ro?[...new Set(ro)].join('/'):'';
+  const mu=r.u&&C?r.u===C:null,mg=r.g&&G?r.g===G:null;r.st=mu!==false&&mg!==false&&(mu||mg)?'cur':mu===false&&mg===false?'oth':'nd'});
+ return rows}
+function coiFile(x,C,G){
+ const f=short(x.name),o={f,v:'nd',role:'',rt:'',ev:[],dich:'',dn:0,rows:null,ref:'',why:''};
+ if(x.scan||x.state!=='letto'||!(x.text||'').trim()){o.why='testo non leggibile';return o}
+ const oT=String(x.text||'').replace(/[’‘`´]/g,"'").replace(/\s*\n\s*/g,' '),t=RAC_LOW(oT),h=t.slice(0,400);
+ const ds=[...String(x.text).matchAll(DCL_RX)].map(m=>m[1].trim()).filter(dclOk).filter((n,i,a)=>a.findIndex(y=>sameName(y,n))===i);o.dn=ds.length;if(ds.length===1)o.dich=ds[0];
+ const iM=/integrativa e ricognitiva/.test(h)||/senza modificarne la data di sottoscrizione/.test(t)&&/\bintegra\b/.test(t),iR=/dichiarazione integrativa delle attestazioni/.test(h)||/attestazioni originarie/.test(t)&&/ad integrazione/.test(t);
+ if(iM||iR||/^.{0,300}dichiarazione integrativa/.test(h)){o.v=iM&&!iR?'intm':iR&&!iM?'intr':'int';
+  o.ev.push(o.v==='intm'?'titolo «integrativa e ricognitiva» e rinvio alla dichiarazione già resa':o.v==='intr'?'titolo «integrativa delle attestazioni» e richiamo alle attestazioni originarie':'titolo di dichiarazione integrativa (modello non distinto)');
+  const dm=t.match(/sottoscritta in data\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})/);o.ref=dm?dm[1]:/sottoscritta in data\s*_{2,}/.test(t)?'da compilare':'';
+  if(o.v!=='intm'){const rr=oT.match(/con il ruolo di\s*([^,;]{1,60})/i);if(rr)o.rt=rr[1].trim()}
+  o.rows=coiRows(x,C,G);return o}
+ const pers=/conflitt\w* (?:di|d') ?interess\w* del personale/.test(h),strc=(t.match(/soggetto proponente\/realizzatore/g)||[]).length>=3||/denominazione incarico/.test(t),rm=oT.match(/con il ruolo di\s*([^,;]{1,160})/i);
+ if(!pers&&!strc){o.why=rm?'ruolo indicato, ma né titolo né struttura del modello':'né titolo, né struttura del modello riconoscibili';return o}
+ o.ev.push(pers?'titolo del modello (personale impegnato)':'struttura del modello (incarichi e circostanze)');
+ o.rt=rm?rm[1].replace(/\s+(?:nell'ambito|relativo al|relativamente|presso)\b.*$/i,'').replace(/\s+/g,' ').trim():'';
+ const k=rm?coiRole(o.rt):/economico[ -]?finanziari/.test(t.slice(0,900))?'gef':'nr';
+ if(k==='gef'){o.v='gef';if(/tutte le linee di investimento/.test(t))o.ev.push('riferimento a «tutte le linee di investimento e/o CUP»')}else{o.v='pr';o.role=k}
+ return o}
+function coiInfo(){
+ const C=up($('#cup').value),G=up($('#cig').value),F=live().filter(x=>x.tipo==='coi'&&x.state!=='errore');if(!F.length)return[];
+ const S=racSigs(F,'');return F.map((x,i)=>({...coiFile(x,C,G),s:S[i],x}))}
+const COI_INT=o=>/^int/.test(o.v),COI_PR=o=>o.v==='pr'||o.v==='nd';
+const COI_RL={RUP:'RUP',DEC:'DEC',amb:'ruolo RUP/DEC non determinabile',altro:'altro personale',nr:'ruolo non rilevato'};
+const COI_LBL=o=>o.v==='pr'?'dichiarazione principale'+(o.role==='RUP'||o.role==='DEC'?' '+o.role:o.role==='amb'?', ruolo RUP/DEC non determinabile («'+o.rt+'»)':o.role==='altro'?' di altro personale (ruolo «'+o.rt+'»)':', ruolo non compilato o non rilevato')
+ :o.v==='gef'?'dichiarazione di altro personale: GEF'+(o.rt?' («'+o.rt+'»)':'')+'; non vale come dichiarazione RUP/DEC'
+ :o.v==='intm'?'dichiarazione integrativa ministeriale (ricognitiva dei titolari effettivi); documento aggiuntivo, non sostituisce la principale'
+ :o.v==='intr'?'dichiarazione integrativa regionale delle attestazioni RUP/DEC; documento aggiuntivo, non sostituisce la principale'
+ :o.v==='int'?'dichiarazione integrativa (modello non distinto); documento aggiuntivo, non sostituisce la principale':'variante non determinabile ('+o.why+')';
+const COI_RS={cur:'procedura corrente',oth:'altra procedura (solo dettaglio)',nd:'contesto non determinabile, da verificare'};
+function coiDet(I){
+ const C=up($('#cup').value),G=up($('#cig').value),cd=(L,cur)=>L.map(c=>c+(cur?c===cur?' (della procedura)':' (diverso)':'')).join(', ');
+ return'Varianti delle dichiarazioni di conflitto di interessi riconosciute dal contenuto (non dal nome del file né dalle firme; esiti invariati; un\'integrativa non sostituisce la principale e la dichiarazione GEF non vale come RUP/DEC; adeguatezza da verificare a cura dell\'operatore):\n'+I.map(o=>{
+  const fd=o.why==='testo non leggibile'?{cup:[],cig:[]}:found(o.x),q=['– '+o.f+': '+COI_LBL(o)];
+  if(o.ev.length)q.push('evidenza: '+o.ev.join('; '));
+  if(o.why!=='testo non leggibile')q.push(o.dich?'dichiarante: '+o.dich:o.dn>1?o.dn+' dichiaranti':'dichiarante non rilevato');
+  if(COI_INT(o)){if(o.ref)q.push('dichiarazione richiamata del '+o.ref);if(o.rt)q.push('ruolo indicato nella premessa: «'+o.rt+'»');
+   q.push(o.rows&&o.rows.length?'tabella: '+o.rows.map((r,k)=>'riga '+(k+1)+' CUP '+(r.u||'–')+' CIG '+(r.g||'–')+(r.r?' ruolo '+r.r:'')+': '+COI_RS[r.st]).join('; '):(fd.cup.length||fd.cig.length?'codici fuori da una tabella riconosciuta ('+[fd.cup.length&&'CUP '+cd(fd.cup,C),fd.cig.length&&'CIG '+cd(fd.cig,G)].filter(Boolean).join('; ')+'): contesto non determinabile, da verificare':'nessun codice nella tabella'))}
+  else if(o.why!=='testo non leggibile')q.push(fd.cup.length||fd.cig.length?[fd.cup.length?'CUP '+cd(fd.cup,C):'CUP non rilevato',fd.cig.length?'CIG '+cd(fd.cig,G):'CIG non rilevato'].join(', ')+(o.v==='gef'?' (il modello GEF non prevede CUP/CIG)':''):o.v==='gef'?'CUP/CIG non previsti dal modello GEF (nessun codice rilevato; nessuna esenzione automatica)':'CUP e CIG non rilevati');
+  q.push('firme: '+racSigDet([o.s]).split('\n')[1].replace(/^– .*?: (?=\d|nessuna|verifica)/,''));
+  if(o.dich&&o.s.who.length&&!o.s.who.some(w=>sameName(w,o.dich)))q.push('firmatario diverso dal dichiarante: da verificare (nessun ruolo attribuito ai firmatari)');
+  return q.join('; ')}).join('\n')}
+/* note aggiuntive (Dettaglio) per CUP/CIG e firme; esiti invariati */
+function coiApply(P){
+ if(!P['coi.pres']||P['coi.pres'].e!=='✓')return;const I=coiInfo();if(!I.length)return;P['coi.pres'].n=coiDet(I);
+ const C=up($('#cup').value),G=up($('#cig').value),add=(id,l)=>{if(P[id]&&l.length)P[id].n=(P[id].n?P[id].n+'\n':'')+'Dettaglio COI:\n'+l.map(x=>'– '+x).join('\n')},sh=o=>o.f+' ('+(o.v==='pr'?'principale'+(o.role==='RUP'||o.role==='DEC'?' '+o.role:''):o.v==='gef'?'GEF':COI_INT(o)?'integrativa':'non determinabile')+')';
+ /* righe aggiuntive solo se ci sono integrative, GEF, varianti non determinabili o codici non coerenti: nessuna riga in più per il caso ordinario */
+ const sp=I.some(o=>o.v!=='pr');
+ for(const[k,cur,K]of[['cup',C,'CUP'],['cig',G,'CIG']]){if(!cur||!sp&&I.every(o=>o.why!=='testo non leggibile'&&has(o.x,cur)&&found(o.x)[k].every(c=>c===cur)))continue;
+  add('coi.'+k,I.filter(o=>o.why!=='testo non leggibile').map(o=>{const L=found(o.x)[k],hs=has(o.x,cur);
+   if(COI_INT(o)){const rw=(o.rows||[]).filter(r=>r[k==='cup'?'u':'g']);return sh(o)+': '+(rw.length?'tabella: '+rw.map(r=>K+' '+r[k==='cup'?'u':'g']+' – '+COI_RS[r.st]).join('; '):hs?K+' della procedura fuori da una tabella riconosciuta, contesto da verificare':L.length?K+' '+L.join(', ')+' fuori tabella: contesto non determinabile':K+' non rilevato')}
+   return sh(o)+': '+(hs?K+' della procedura presente':L.length?K+' diverso: '+L.join(', '):o.v==='gef'?K+' non previsto dal modello GEF (esito invariato, nessuna esenzione)':K+' non rilevato')}))}
+ if(P['coi.firma']&&sp)add('coi.firma',I.map(o=>sh(o)+': '+(o.s.n?xlPl(o.s.n,'firma digitale','firme digitali')+(o.s.who.length?' ('+o.s.who.join('; ')+')':'')+(o.s.nko?', impronta non coincidente':''):'nessuna firma digitale')+(COI_INT(o)||o.v==='gef'?' – inclusa nel controllo esistente, non sostituisce la dichiarazione principale RUP/DEC':'')));
+}
 /* RUP dichiarato: dichiarante che, nelle attestazioni di conflitto di interessi, si qualifica esplicitamente come RUP.
    st: A coincide con l'elenco · B diverso · C non identificabile · D più RUP contraddittori · X elenco senza RUP · '' nessuna dichiarazione leggibile.
    dr (RUP dichiarato usato per la verifica a cascata delle firme): solo in B e se la dichiarazione è firmata digitalmente dal dichiarante. */
@@ -3192,6 +3264,29 @@ function xlFirmaRac(){
  if(RS.some(r=>r.n))o.push('Firmatari da verificare.');
  return o.filter(Boolean).join(' ');
 }
+/* DTV-COI: note operative; esiti invariati. Presenza: varianti riconosciute; CUP/CIG e firma: nota esistente più le sole segnalazioni COI essenziali */
+function xlCoiPres(){
+ const I=coiInfo();if(!I.length)return null;const P=I.filter(o=>o.v==='pr'),In=I.filter(COI_INT),Gf=I.filter(o=>o.v==='gef'),N=I.filter(o=>o.v==='nd'),o=[];
+ if(P.length){const r=['RUP','DEC','amb','altro','nr'].filter(k=>P.some(x=>x.role===k)).map(k=>COI_RL[k]);o.push((P.length===1?'Principale: ':'Principali: ')+xlJ(r)+(P.length>r.length?' ('+P.length+' file)':'')+'.')}
+ else o.push('Dichiarazione principale RUP/DEC non rilevata'+(In.length||Gf.length?': presenti solo '+xlJ([In.length&&'integrative',Gf.length&&'GEF'].filter(Boolean)):'')+'.');
+ if(In.length){const k=[...new Set(In.map(x=>x.v==='intm'?'ministeriale':x.v==='intr'?'regionale':'non distinta'))];o.push((In.length===1?'Integrativa ':'Integrative ')+xlJ(k)+': non sostituisc'+(In.length===1?'e':'ono')+' la principale.')}
+ if(Gf.length)o.push('Dichiarazione GEF: non vale come RUP/DEC.');
+ if(N.length)o.push('Variante non determinabile: '+xlJ(N.map(x=>x.f))+'.');
+ if(!P.length||N.length||P.some(x=>x.role!=='RUP'&&x.role!=='DEC'))o.push('Verifica manuale.');
+ return o.join(' ')}
+function xlCoiX(id,e,raw,X,ctx){
+ const i=raw.indexOf('Dettaglio COI:\n');if(i<0)return null;const r0=raw.slice(0,i).replace(/\n$/,''),k=id.split('.')[1],d=CL.docs.find(x=>x.id==='coi');
+ const base=k==='firma'?(r0||e?xlFirma(d,e,r0,X):''):xlNote(id,e,r0,ctx),I=coiInfo(),o=[],C=up($('#cup').value),G=up($('#cig').value);
+ if(k==='firma'){const rup=X.rup,ok=o2=>rup&&o2.why!=='testo non leggibile'&&(sigMatch(rup,o2.x)||nameIn(rup,toks(o2.x)));
+  const kn=L=>xlJ([L.some(COI_INT)&&(L.filter(COI_INT).length>1?'dichiarazioni integrative':'dichiarazione integrativa'),L.some(x=>x.v==='gef')&&'dichiarazione GEF'].filter(Boolean)),rI=I.filter(x=>!COI_PR(x)&&ok(x)),sI=I.filter(x=>!COI_PR(x)&&x.s.n);
+  if(rup&&!I.some(x=>COI_PR(x)&&ok(x))&&rI.length)o.push('RUP in elenco rilevato solo in '+kn(rI)+': non sostituisce la principale, da verificare.');
+  else if(sI.length)o.push('Firme conteggiate comprensive di '+kn(sI)+'.')}
+ else{const cur=k==='cup'?C:G,K=k==='cup'?'CUP':'CIG',f=k==='cup'?'u':'g',T=I.filter(x=>x.why!=='testo non leggibile');
+  if(T.some(x=>x.v==='gef'&&!found(x.x)[k].length))o.push(K+' non previsto dal modello GEF.');
+  if(cur&&e==='✓'&&!T.some(x=>!COI_INT(x)&&has(x.x,cur))&&T.some(x=>COI_INT(x)&&has(x.x,cur)))o.push(K+' presente solo in dichiarazione integrativa: da verificare.');
+  const nd=T.filter(COI_INT).flatMap(x=>(x.rows||[]).filter(r=>r.st==='nd'&&r[f]&&r[f]!==cur));if(nd.length)o.push('Integrativa: '+K+' '+xlJ([...new Set(nd.map(r=>r[f]))])+' in riga non attribuibile alla procedura: da verificare.');
+  if(T.some(x=>COI_INT(x)&&!x.rows&&found(x.x)[k].some(c=>c!==cur)))o.push('Integrativa: '+K+' fuori tabella, contesto da verificare.')}
+ return[base&&o.length&&!/[.!?]$/.test(base)?base+'.':base,...o].filter(Boolean).join(' ')}
 function xlRac(){
  const R=racInfo();if(!R.length)return null;
  const L=o=>xlCap(RAC_LBL(o)),one=R.length===1,o=[];
@@ -3218,6 +3313,7 @@ function xlBrief(id,e,raw,X,ctx){
  try{
   if(k==='firma'&&di==='dnc'&&raw)b=xlFirmaDnc(e,raw,X);
   else if(k==='firma'&&di==='rac'&&raw&&/^Firme rilevate per documento/.test(raw))b=xlFirmaRac();
+  else if(di==='coi'&&['cup','cig','firma'].includes(k)&&raw&&(b=xlCoiX(id,e,raw,X,ctx))!==null);
   else if(k==='firma'&&(raw||e))b=xlFirma(d,e,raw,X);
   else if(di==='dnc'&&(k==='cup'||k==='cig')&&raw)b=xlCodeDnc(id,e,raw,X);
   else if(id==='dnc.pres'&&raw)b=xlDncPres(e,raw,X);
@@ -3230,6 +3326,7 @@ function xlBrief(id,e,raw,X,ctx){
   else if(id==='tea.pres'&&raw&&e!=='✗')b=xlTea(e,raw,X);
   else if(id==='coi.te'&&raw)b=xlCoiTe(e,raw,X);
   else if(id==='rac.pres'&&raw&&/^Varianti RAC riconosciute dal contenuto/.test(raw))b=xlRac();
+  else if(id==='coi.pres'&&raw&&/^Varianti delle dichiarazioni di conflitto di interessi/.test(raw))b=xlCoiPres();
  }catch(err){console.warn('xlBrief: nota sintetica non generata per '+id,err);b=null}
  return b===null||b===undefined?{n:xlNote(id,e,raw,ctx),s:false}:{n:b,s:true};
 }
