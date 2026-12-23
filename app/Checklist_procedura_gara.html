@@ -1932,12 +1932,46 @@ let DC_Q;const dqN=(n,a,b)=>n+' '+(n===1?a:b);
 function dcQIdx(n){
  if(!DC_Q)DC_Q=new Map;if(DC_Q.has(n))return DC_Q.get(n);const C=dnshCat(),s=C&&Array.isArray(C.S)?C.S.find(x=>x.n===n):null;if(!s){DC_Q.set(n,null);return null}
  const V=[...s.V.map(v=>({v,h:false,rg:v.rg||null,sv:v.sv||null})),...((C.H&&C.H.V)||[]).filter(v=>v.n===n).map(v=>({v,h:true,rg:v.rg||null,sv:null}))];
- for(const x of V){const A=new Set;for(const r of x.v.r)if(!Array.isArray(r)&&Array.isArray(r.p)&&/^(?:alt|cond|soglia|assorbe|escl|sostituz)$/.test(r.k))r.p.forEach(p=>A.add(String(p)));
-  x.q=x.v.r.filter(r=>Array.isArray(r)&&r[1]!=null).map((r,i)=>({id:r[1],n:r[0]==null?null:String(r[0]),f:r[2]||null,sub:!!(r[3]&&r[3].sv),alt:r[0]!=null&&A.has(String(r[0])),pos:i}))}
+ for(const x of V){const A=new Set,G=new Set;x.ru=x.v.r.filter(r=>!Array.isArray(r)&&DQ_RK.test(r.k||''));for(const r of x.ru)if(Array.isArray(r.p))r.p.forEach(p=>{G.add(String(p));if(r.k!=='premio'&&r.k!=='cam')A.add(String(p))});
+  x.q=x.v.r.filter(r=>Array.isArray(r)&&r[1]!=null).map((r,i)=>({id:r[1],n:r[0]==null?null:String(r[0]),f:r[2]||null,sub:!!(r[3]&&r[3].sv),alt:r[0]!=null&&A.has(String(r[0])),alt2:r[0]!=null&&G.has(String(r[0])),pos:i}))}
  const ids=[...new Set(V.flatMap(x=>x.q.map(q=>q.id)))],tx=new Map(ids.map(i=>[i,' '+dcN(C.T[i])+' '])),mk=p=>new RegExp(' '+p.split(' ').join('(?: \\S+){0,3}? ')+' '),RX=new Map;
  for(const i of ids){const W=tx.get(i).trim().split(' ');let k=Math.min(12,W.length),re=mk(W.slice(0,k).join(' '));
   while(k<W.length&&k<30&&ids.some(j=>j!==i&&re.test(tx.get(j)))){k=Math.min(k+4,W.length);re=mk(W.slice(0,k).join(' '))}RX.set(i,re)}
  const o={V,RX};DC_Q.set(n,o);return o;
+}
+/* DTV-P6g · Domande alternative e condizionali: regole prestampate del catalogo v1.0.0 (alternative, condizioni, soglie, punti assorbiti,
+   sostituzioni transitorie, esclusioni, premialità, CAM) applicate alle domande rilevate solo se strutturate nel catalogo (campo g) con
+   riferimenti risolti (ok=c) e presenti in tutte le varianti candidate. Condizioni non verificate automaticamente (soglia, «misure individuali»…);
+   nessuna condizione inferita; regole solo testuali segnalate per verifica manuale. Solo Dettaglio note: nessun esito, nessun effetto sulle note principali. */
+const DQ_RK=/^(?:alt|cond|soglia|assorbe|escl|sostituz|premio|cam)$/;
+function dnshQRules(V,st,IQ,ac){
+ const T=dnshCat().T,R0=V[0].ru.filter(r=>V.every(x=>x.ru.some(z=>z.i===r.i))),part=new Set(V.flatMap(x=>x.ru.filter(r=>!R0.some(z=>z.i===r.i)).map(r=>r.i))).size,out=[];
+ /* valutazione della regola su una variante: numeri dei punti risolti sulle domande della variante */
+ const ev=(r,x)=>{const g=r.g,idOf=p=>{const q=x.q.find(q=>q.n===String(p)&&!q.sub);return q?q.id:null},S=p=>{const i=idOf(p);return i==null?null:st.get(i)};
+  const ps=p=>{const i=idOf(p),y=S(p);return p+' '+(i==null?'non risolto':y?y.s==='risp'?DQ_K[y.k]:y.s==='norisp'?'senza risposta':y.s==='rnd'?'risposta non determinabile':'nel testo':IQ.has(i)?'incerta':'non rilevata')};
+  const yn=p=>{const y=S(p);return!!y&&y.s==='risp'&&(y.k==='si'||y.k==='no')},has=p=>{const y=S(p);return!!y&&(y.s==='risp'||y.s==='testo')},L=a=>a.join(', '),D=a=>' ('+a.map(ps).join(', ')+')',A=[];
+  const mk=(P,w)=>P.forEach(p=>{const i=idOf(p);if(i!=null&&!st.has(i))A.push([i,w(p)])});
+  if((r.p||[]).some(p=>idOf(p)==null))return null;let t;
+  if(r.k==='alt'&&g.alt){const P=g.alt.map(String),y=P.filter(has);t='punti '+L(P)+' alternativi'+D(P)+(y.length?P.filter(yn).length>1?': più alternative con risposta Sì/No':'':': nessuna alternativa con risposta rilevata, verifica manuale');mk(P,p=>y.length?'alternativa '+(y.length>1?'ai punti ':'al punto ')+L(y)+' con risposta':'alternativa, nessun punto del gruppo con risposta rilevata')}
+  else if(r.k==='soglia'&&g.da){t='soglia: punto '+g.da+' oppure, se superata, punto '+g.a+D([g.da,g.a])+'; superamento non verificato automaticamente'+(yn(g.da)&&yn(g.a)?': entrambi con risposta Sì/No, verificare quale si applica':!has(g.da)&&!has(g.a)?': nessuno dei due con risposta rilevata, verifica manuale':'');mk([g.da,g.a],p=>'alternativo per soglia al punto '+(p===g.da?g.a:g.da))}
+  else if(r.k==='cond'&&g.no){t='condizione «'+g.se+'» non verificata automaticamente: punti '+L(g.no)+D(g.no)+' oppure punti '+L(g.si)+D(g.si)+(g.no.some(yn)&&g.si.some(yn)?': risposte Sì/No in entrambi i gruppi, verificare quale si applica':'');mk([...g.no,...g.si],()=>'condizionale («'+g.se+'»)')}
+  else if(r.k==='cond'&&g.app){const cs=g.se.map(S);t='punti '+L(g.app)+' applicabili solo se verificati i punti '+L(g.se)+' (condizionanti: '+g.se.map(ps).join(', ')+'; condizionati: '+g.app.map(ps).join(', ')+')'+(cs.every(y=>y&&y.s==='risp'&&y.k!=='si')&&g.app.some(yn)?': condizionanti senza risposta Sì e condizionati con risposta Sì/No, verificarne l\'applicabilità':'');mk(g.app,()=>'applicabile solo se verificati i punti '+L(g.se))}
+  else if(r.k==='assorbe'&&g.se){const y=S(g.se);t='se verificato il punto '+g.se+', i punti '+L(g.auto)+' si ritengono verificati'+D([g.se,...g.auto])+(y&&y.s==='risp'&&y.k==='si'?': punto '+g.se+' con risposta Sì, i punti assorbiti possono non essere compilati':'');mk(g.auto,()=>'ritenuto verificato se verificato il punto '+g.se)}
+  else if(r.k==='sostituz'&&g.nuovo){const P=[g.nuovo,...g.sost];t='il punto '+g.nuovo+' sostituisce in via transitoria '+(g.sost.length>1?'i punti ':'il punto ')+L(g.sost)+D(P);mk(P,()=>'sostituzione transitoria tra i punti '+L(P))}
+  else if(r.k==='escl'&&g.na){t='punti '+L(g.na)+' non applicabili in un caso previsto dal modello, condizione non verificata automaticamente'+D(g.na);mk(g.na,()=>'non applicabile in un caso previsto dal modello')}
+  else if(r.k==='premio'&&g.prem){t='punti '+L(g.prem)+' di premialità, non obbligatori'+D(g.prem);mk(g.prem,()=>'elemento di premialità')}
+  else if(r.k==='cam'&&g.assolti){t='punti '+L(g.assolti)+' assolti con il rispetto dei CAM nei casi previsti dal modello, condizione non verificata automaticamente'+D(g.assolti);mk(g.assolti,()=>'assolto con il rispetto dei CAM nei casi previsti')}
+  else return{t:''};
+  return{t,A}};
+ for(const r of R0){const tt=(T[r.i]||'').replace(/\s+/g,' ').trim(),cut='«'+(tt.length>90?tt.slice(0,90)+'…':tt)+'»';
+  if(!r.g||r.ok!=='c'){out.push(cut+': regola non strutturata nel catalogo, non applicata: verifica manuale');continue}
+  const E=V.map(x=>ev(r,x));
+  if(E.some(e=>!e)){out.push(cut+': punti citati non presenti nel modello di riferimento, regola non applicata: verifica manuale');continue}
+  if(E[0].t===''){out.push(cut+': regola non strutturata nel catalogo, non applicata: verifica manuale');continue}
+  if(E.some(e=>e.t!==E[0].t)){out.push(cut+': lettura diversa tra le varianti candidate (versione o regime non determinati), regola non applicata: verifica manuale');continue}
+  out.push(E[0].t);for(const e of E)for(const[i,w]of e.A)if(!ac.has(i))ac.set(i,w)}
+ if(part)out.push(part+(part===1?' regola presente solo in alcune varianti candidate, non applicata':' regole presenti solo in alcune varianti candidate, non applicate'));
+ return out;
 }
 const DQ_F={A:'Ex ante',P:'Ex post',AP:'Ex ante/Ex post'},DQ_K={si:'Sì',no:'No',na:'Non applicabile'};
 function dnshQExp(d,o,O,C){
@@ -1967,18 +2001,18 @@ function dnshQExp(d,o,O,C){
    const a=dnshRowAns(x),sv={s:a.k?'risp':a.c==='vuote'||a.c==='nonsel'?'norisp':'rnd',k:a.k,dc:!!a.k&&(a.c==='agg'||a.c==='qamb'||!a.box),riga:rl};M.forEach(j=>st.set(j,sv))}
   for(const[k,v]of seen)if(v>1)R.dupn.push('n. '+k+' ('+v+' righe)')}
  else{const z=' '+dcN(o.t)+' ';for(const i of[...all,...sub])if(I.RX.get(i).test(z)){if(sub.has(i)&&!all.has(i))R.sub.push(meta(i).n||'?');else st.set(i,{s:'testo'})}}
- const c={risp:0,norisp:0,rnd:0,testo:0,inc:0,nr:0,nra:0};
- for(const i of com.sort((a,b)=>meta(a).pos-meta(b).pos)){x=st.get(i),s=x?x.s:IQ.has(i)?'inc':alt(i)?'nra':'nr';c[s]++;
-  R.it.push(sl(i)+' ('+fz(i)+'): '+{inc:'corrispondenza incerta (vedi sopra)',risp:'rilevata con risposta'+(x&&x.k?' '+DQ_K[x.k]+(x.dc?' (da confermare)':''):''),norisp:'rilevata senza risposta',rnd:'rilevata, risposta non determinabile',testo:'rilevata nel testo (risposta non associabile per riga)',nr:'non rilevata (non equivale ad assenza)',nra:'non rilevata, domanda alternativa o condizionale del modello: nessuna omissione dedotta'}[s]+(x&&x.riga?' – '+x.riga:''))}
- R.c=c;R.parRil=[...st.keys()].filter(i=>!com.includes(i)).length;
+ const c={risp:0,norisp:0,rnd:0,testo:0,inc:0,nr:0,nra:0},cg={...c},AC=new Map,alt2=i=>V.some(x=>x.q.some(q=>q.id===i&&q.alt2));R.rules=dnshQRules(V,st,IQ,AC);
+ for(const i of com.sort((a,b)=>meta(a).pos-meta(b).pos)){const x=st.get(i),s0=x?x.s:IQ.has(i)?'inc':alt(i)?'nra':'nr',s=x?x.s:IQ.has(i)?'inc':alt2(i)?'nra':'nr';c[s0]++;cg[s]++;
+  R.it.push(sl(i)+' ('+fz(i)+'): '+{inc:'corrispondenza incerta (vedi sopra)',risp:'rilevata con risposta'+(x&&x.k?' '+DQ_K[x.k]+(x.dc?' (da confermare)':''):''),norisp:'rilevata senza risposta',rnd:'rilevata, risposta non determinabile',testo:'rilevata nel testo (risposta non associabile per riga)',nr:'non rilevata (non equivale ad assenza)',nra:'non rilevata, '+(AC.get(i)||'domanda alternativa o condizionale del modello')+': nessuna omissione dedotta'}[s]+(x&&x.riga?' – '+x.riga:''))}
+ R.c=c;R.cg=cg;R.parRil=[...st.keys()].filter(i=>!com.includes(i)).length;
  return R;
 }
 /* testo per il dettaglio diagnostico */
-function dnshQTxt(x){const q=x.dq,c=q.c;
+function dnshQTxt(x){const q=x.dq,c=q.cg||q.c;
  return dnshOccLbl(x)+' ('+x.f+'): riferimento '+q.ref+'; lettura '+(q.mode==='righe'?'per riga ('+q.rows+' righe di controllo)':'nel testo ('+q.why+')')+'; '+dqN(q.nExp,'domanda attesa','domande attese')+(q.par?' (più '+q.par+' presenti solo in alcune varianti candidate, non valutate'+(q.parRil?', '+q.parRil+' rilevate':'')+')':'')+': '
   +[c.risp&&c.risp+' con risposta',c.norisp&&c.norisp+' senza risposta',c.rnd&&c.rnd+' con risposta non determinabile',c.testo&&dqN(c.testo,'rilevata','rilevate')+' nel testo',c.inc&&c.inc+' con corrispondenza incerta',c.nr&&dqN(c.nr,'non rilevata','non rilevate'),c.nra&&dqN(c.nra,'alternativa o condizionale non rilevata','alternative o condizionali non rilevate')].filter(Boolean).join(', ')
   +(q.inc.length?'. Corrispondenze incerte: '+q.inc.join('; '):'')+(q.numd.length?'. Numerazione diversa dal modello: '+q.numd.join('; '):'')+(q.nonum.length?'. Domande del modello rilevate in righe senza numero (nessuna numerazione attribuita): '+q.nonum.join(', '):'')+(q.dupn.length?'. Numeri duplicati: '+q.dupn.join(', '):'')+(q.dup.length?'. Domande ripetute: '+q.dup.join('; '):'')
-  +(q.ord?'. Ordine diverso dal modello in '+q.ord+(q.ord===1?' punto':' punti'):'')+(q.unrec.length?'. Righe non ricondotte al modello: '+q.unrec.join(', '):'')+(q.sub.length?'. Sotto-voci rilevate (non contate come domande autonome): '+q.sub.join(', '):'')+'. Per domanda: '+q.it.join('; ');
+  +(q.ord?'. Ordine diverso dal modello in '+q.ord+(q.ord===1?' punto':' punti'):'')+(q.unrec.length?'. Righe non ricondotte al modello: '+q.unrec.join(', '):'')+(q.sub.length?'. Sotto-voci rilevate (non contate come domande autonome): '+q.sub.join(', '):'')+(q.rules&&q.rules.length?'. Regole del modello (alternative, condizioni, soglie, punti assorbiti; informativo, nessun esito): '+q.rules.join('; '):'')+'. Per domanda: '+q.it.join('; ');
 }
 function dnshAnsSec(d,o,O){
  const n=+((/^(?:Scheda\s+)?(\d+)$/.exec(o.l||'')||[])[1]||0),cp=dcPre(n),tx=()=>{let t=o.t;for(const re of[...cp.P,...cp.I.map(x=>x.re)])t=t.replace(re,' ');const a=dnshAns(t);a.src='testo';return a},p=d.dpos;
