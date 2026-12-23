@@ -1243,8 +1243,34 @@ function teMixAt(t){const m=TEMIX_RX.exec(t);return m&&m.index>200?m.index:-1}
 function teMix(d){if(!d||d.tipo!=='tes'||d.state!=='letto'||d.scan)return null;
  const n=String(d.text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').toLowerCase(),i=teMixAt(n);if(i<0)return null;
  return{f:short(d.name),pos:Math.round(100*i/Math.max(1,n.length)),tit:n.slice(i,i+140).replace(/\s+\S*$/,'')}}
+/* DTV-5.1/5.2: riconoscimento strutturale delle checklist di gara (Allegato 5.1 affidamenti con procedura di gara; Allegato 5.2 contratti/accordi quadro).
+   Tipologia da titolo del modello (prima di qualunque formula dichiarativa), sezioni e intestazioni di tabella; numero di allegato e nome del file non usati. Le domande della checklist che citano
+   DNSH, titolari effettivi o conflitti di interessi non contano. Tipologia e format riconosciuti non attestano conformità né compilazione.
+   Restituisce 'c51'/'c52'; '' se gli indicatori sono contraddittori o la struttura non distingue i due modelli (scelta manuale); null se non è una checklist di gara riconoscibile (regole preesistenti) */
+const CG_ST=[/descrizione del controllo/,/documentazione di riferimento per il controllo/,/estremi della documentazione di riferimento/,/positivo ?\( ?si ?\)/,/verifiche amministrativo ?-? ?contabili su base documentale/,/verifica della procedura di gara/,/indicazioni per la compilazione/];
+const CG_S1=[/predisposizione (?:della )?documentazione della procedura di (?:acquisto|gara)/,/verifica (?:della )?documentazione pervenuta/];
+const CG_S2=[/sottoscrizione (?:del )?contratto ?\/ ?convenzione/,/n\.? ?b\.? ?:? ?elenco atti/,/adesione alla convenzione ?\/ ?accordo quadro/];
+const CG_T1=/check ?-? ?list (?:di verifica )?(?:degli |delle )?affidament\w*[^.]{0,30}?procedur\w* (?:di )?gara|check ?-? ?list (?:di verifica )?(?:della |delle )?procedur\w* (?:di )?gara/;
+const CG_T2=/check ?-? ?list (?:di verifica )?(?:dei )?contratti[^.]{0,50}?accord\w* quadr\w*|check ?-? ?list[^.]{0,40}?(?:accord\w* quadr\w*|convenzion\w*)/;
+/* titoli completi dei due modelli cercati nel corpo: un PDF che unisce 5.1 e 5.2 resta da scegliere manualmente */
+const CG_B1=/check ?-? ?list di verifica (?:degli )?affidament\w*[^.]{0,30}?procedur\w* (?:di )?gara/,CG_B2=/check ?-? ?list di verifica (?:dei )?contratti[^.]{0,50}?accord\w* quadr\w*/;
+function chkGara(d){
+ const n=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').toLowerCase();
+ const h0=n(d.head).slice(0,600),hc=h0.search(/\b(?:sottoscritt|dichiar|attest|comunic)\w*/),h=hc<0?h0:h0.slice(0,hc),t=n((d.text||d.head||'').slice(0,40000));
+ const t1=CG_T1.test(h),t2=CG_T2.test(h),st=CG_ST.filter(r=>r.test(t)).length,s1=CG_S1.filter(r=>r.test(t)).length,s2=CG_S2.filter(r=>r.test(t)).length;
+ const sez=k=>k?'; sezioni del modello rilevate':'',lim='; format e compilazione non verificati';
+ let r=null;
+ if(t1&&t2||t1&&s2&&CG_B2.test(t)||t2&&s1&&CG_B1.test(t))r={t:'',w:'titoli e sezioni di entrambi i modelli (5.1 e 5.2): tipologia da scegliere manualmente'};
+ else if(t1)r=s2&&!s1?{t:'',w:'titolo del modello 5.1 con sezioni del modello 5.2: tipologia da scegliere manualmente'}:{t:'c51',w:'tipologia dal titolo del modello di checklist per procedura di gara'+sez(s1)+lim};
+ else if(t2)r=s1&&!s2?{t:'',w:'titolo del modello 5.2 con sezioni del modello 5.1: tipologia da scegliere manualmente'}:{t:'c52',w:'tipologia dal titolo del modello di checklist per accordi quadro/convenzioni'+sez(s2)+lim};
+ else if(st>=3||(s1+s2>=2&&/check ?-? ?list|lista di controllo/.test(h))){
+  if(s1&&!s2)r={t:'c51',w:'tipologia dalla struttura della checklist e dalle sezioni della procedura di gara, senza titolo completo del modello'+lim};
+  else if(s2&&!s1)r={t:'c52',w:'tipologia dalla struttura della checklist e dalle sezioni di adesione a contratto/convenzione, senza titolo completo del modello'+lim};
+  else if(st>=3)r={t:'',w:s1?'struttura della checklist con sezioni di entrambi i modelli: tipologia da scegliere manualmente':'struttura della checklist 5.1/5.2 senza elementi distintivi: tipologia da scegliere manualmente'}}
+ d.cg=r;return r?r.t:null}
 function classify(d){
  if(/ricevut/i.test(d.name.split('/').pop()))return'altro';
+ const g=chkGara(d);if(g!==null)return g;
  const c=byText(d);if(c!==null)return c;
  const x=special(d);if(x)return x;
  const fn=d.name.split('/').pop().replace(/\.(pdf|p7m|jpe?g|png)$/gi,'').replace(/[_-]+/g,' ');
@@ -1344,6 +1370,7 @@ function unsApply(P){for(const d of CL.docs){const U=unsF(d.id),pid=d.id+'.pres'
   /* assenza falsa → presenza in formato non supportato (✗ mantenuta: integrazione necessaria); DNSH: solo nota, logiche dei candidati invariate */
   if(!F.length&&P[pid].e==='✗'&&d.id!=='dna'&&d.id!=='dnc')P[pid]={e:'✗',n:unsN(U)};
   else P[pid].n=(P[pid].n?P[pid].n+'\n':'')+(F.length?'Presente anche un file della stessa tipologia in formato non supportato ('+unsFm(U)+'), non analizzato: nessun esito aggiuntivo.':'File candidato presente in formato non supportato ('+unsFm(U)+'): non analizzato. Richiedere PDF, anche firmato digitalmente.')+UNS_EV+U.map(unsEv).join(' · ')}}
+const CG_EV='Riconoscimento della checklist (dettaglio): ';
 function propose(){
  const P={},M={},cup=up($('#cup').value),cig=up($('#cig').value),rup=rupOf(cup),RD=rupDecl(),dr=RD.dr;
  const set=(id,e,n='')=>{P[id]={e,n}};
@@ -1357,10 +1384,16 @@ function propose(){
    const other=d.id==='c51'?'c52':'c51',me=d.id==='c51'?'5.1':'5.2',ot=d.id==='c51'?'5.2':'5.1';
    const hasOther=live().some(x=>x.tipo===other&&x.state!=='errore');
    if(hasOther){set(d.id+'.pres','NA','È presente la checklist Allegato '+ot+': l\'Allegato '+me+' non è applicabile');M[d.id]='Non applicabile: caricato l\'Allegato '+ot+'.';continue}
+   /* DTV-5.1/5.2: checklist di gara riconosciuta dalla struttura ma 5.1/5.2 non distinguibile e non ancora classificata dall'operatore: nessuna tipologia arbitraria,
+      assenza non certa → esito vuoto (verifica manuale) su entrambe le righe; nota completa sulla 5.1, rinvio sulla 5.2; evidenze nel Dettaglio note */
+   const amb=live().filter(x=>x.cg&&x.cg.t===''&&!x.tipo&&x.state!=='errore');
+   if(amb.length){set(d.id+'.pres','',d.id==='c51'?'Checklist di gara rilevata: tipologia 5.1/5.2 da confermare manualmente.\n'+CG_EV+amb.map(x=>short(x.name)+': '+x.cg.w).join(' · '):'Vedi la riga dell\'Allegato 5.1.');M[d.id]='Checklist di gara di tipologia 5.1/5.2 da confermare manualmente.';continue}
    set(d.id+'.pres','✗','Manca la checklist della procedura: Allegato 5.1 oppure, in alternativa, Allegato 5.2');M[d.id]='Nessuna checklist 5.1 o 5.2 caricata.';continue;
   }
   if(!F.length){set(d.id+'.pres','✗','Documento non caricato: da richiedere');M[d.id]='Nessun file assegnato a questo documento.';continue}
   set(d.id+'.pres','✓');
+  /* DTV-5.1/5.2: evidenza del riconoscimento solo nel Dettaglio note (la nota Excel principale resta invariata) */
+  if(d.id==='c51'||d.id==='c52')P[d.id+'.pres'].n=CG_EV+F.map(x=>short(x.name)+': '+(x.cg&&x.cg.t===x.tipo?x.cg.w:x.cg&&x.cg.t===''?'tipologia assegnata manualmente; struttura di checklist di gara rilevata ('+x.cg.w.replace(/: tipologia da scegliere manualmente$/,'')+')':'tipologia non riconosciuta dalla struttura del modello (nome del file, intestazione o selezione manuale): verificare')).join(' · ');
   if(d.ck.includes('cup')){
    if(!cup)set(d.id+'.cup','','Indica il CUP in alto per il controllo automatico');
    else if(!txt.length)set(d.id+'.cup','','Documento scansionato: verificare a vista');
@@ -3406,6 +3439,7 @@ function xlRac(){
  return o.join(' ');
 }
 function xlBrief(id,e,raw,X,ctx){
+ if(raw&&raw.includes(CG_EV)){const bs=raw.split('\n').filter(l=>!l.startsWith(CG_EV)).join('\n');return{n:bs.trim()?xlBrief(id,e,bs,X,ctx).n:'',s:true}}
  if(raw&&raw.includes(UNS_EV)){const L=raw.slice(0,raw.indexOf(UNS_EV)).split('\n'),sh=L.pop(),bs=L.join('\n'),r=bs?xlBrief(id,e,bs,X,ctx).n:'';return{n:[r,sh].filter(Boolean).join(' '),s:true}}
  const[di,k]=id.split('.'),d=CL.docs.find(x=>x.id===di);let b=null;
  try{
