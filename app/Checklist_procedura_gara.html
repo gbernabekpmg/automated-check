@@ -2811,7 +2811,7 @@ function teCheck(){
  const nTe=t=>t.n+cfM(t.cf);
  /* righe 1 e 5 */
  const notTes=C.map(c=>c.f+': '+(c.st==='illeggibile'?'presente ma illeggibile ('+c.why.join('; ')+'): TE non estratti, verifica manuale':
-  'operatore '+oeN(c.oe)+(c.dich?'; dichiarante '+c.dich.n+(c.dich.q?' ('+c.dich.q+')':' (qualità non determinabile)'):'; dichiarante non leggibile')+(c.crit?'; criterio: '+c.crit:'')+
+  (c.oe?'operatore '+oeN(c.oe):oeN(c.oe))+(c.dich?'; dichiarante '+c.dich.n+(c.dich.q?' ('+c.dich.q+')':' (qualità non determinabile)'):'; dichiarante non leggibile')+(c.crit?'; criterio: '+c.crit:'')+
   (c.te.length?'; TE: '+c.te.map(t=>nTe(t)+(t.src?' – '+t.src:'')+(t.unc?' [incerto]':'')).join('; '):'')+(c.st==='insufficiente'?' – presente ma insufficiente':'')+(c.why.length?' – da verificare: '+c.why.join('; '):'')+c.cn)).join('\n');
  const notTea=A.map(a=>{a.cmp=[];a.cmpSt='';if(a.st==='illeggibile')return a.f+': presente ma illeggibile, dati non estratti';
   let s=a.f+': '+(a.decl.length?a.decl.map(x=>x.n+' ('+(x.q||'qualità non determinabile')+')').join('; '):'dichiarante non leggibile')+'; operatore '+oeN(a.oe)+'; TE indicati: '+(a.te.length?a.te.map(t=>nTe(t)+' – '+t.via).join('; '):'nessuno esplicito');
@@ -2843,7 +2843,7 @@ function teCheck(){
     good=false;
     if(hs.length||hu.length){rk.push({n:t.n,r:homo?'omo':hs.some(x=>x[1]==='nome')||hu.some(x=>x[1]==='nome')?'opnv':'parz'});res.push(t.n+': '+(homo?'omonimia tra TE, da verificare':hs.some(x=>x[1]==='nome')||hu.some(x=>x[1]==='nome')?'citato, operatore non verificabile':'citato con nominativo parziale, da verificare'));continue}
     if(sm.length&&t.rel&&prim.length){ko.push(t.n);rk.push({n:t.n,r:'nc'});res.push(t.n+' ('+oeN(t.oe)+'): non citato nella sezione TE')}
-    else rk.push({n:t.n,r:sm.length?'ncu':un.length?'unv':'ctx',unc:!!sm.length,inc:t.inc}),res.push(t.n+': '+(sm.length?'non citato nella sezione TE (fonte non certa'+(t.inc?', pertinenza di '+t.inc+' da verificare':': da verificare')+')':un.length?'non trovato; operatori della sezione non verificabili, da verificare':'operatore '+oeN(t.oe)+' non citato nella sezione: contesto diverso, non confrontato'))}
+    else rk.push({n:t.n,r:sm.length?'ncu':un.length?'unv':'ctx',unc:!!sm.length,inc:t.inc}),res.push(t.n+': '+(sm.length?'non citato nella sezione TE (fonte non certa'+(t.inc?', pertinenza di '+t.inc+' da verificare':': da verificare')+')':un.length?'non trovato; operatori della sezione non verificabili, da verificare':(t.oe?'operatore '+oeN(t.oe):oeN(t.oe))+' non citato nella sezione: contesto diverso, non confrontato'))}
    const ex=s.E.filter(x=>!used.has(x));
    K.push({f,ok:good&&!pk,ko:pk?0:ko.length});KD.push({f,st:'ok',res:rk,ex:ex.map(x=>x.n),pk});why.push(f+': '+res.join('; ')+(ex.length?' · nominativi aggiuntivi (nessuna bocciatura): '+ex.map(x=>x.n+(x.oe?' – '+x.oe.n:'')).join('; '):'')+pn)}
   if(R.length){if(K.some(k=>k.ko))e='✗';else if(prim.length&&K.length&&K.every(k=>k.ok)&&C.every(c=>c.st==='ok'))e='✓'}
@@ -3538,7 +3538,7 @@ function sheetXml(cup,rs){
  pair('Oggetto gara',r.ogg||'','RUP (da elenco)',r.rup||'');
  pair('Progetto',r.tit||'','Linea di investimento',r.linea||'');
  const app=CL.docs.filter(d=>r.vals[d.id+'.pres']!=='NA'),pres=app.filter(d=>r.vals[d.id+'.pres']==='✓').length;
- const nNo=ITEMS.filter(i=>r.vals[i.id]==='✗').length,nE=ITEMS.filter(i=>!r.vals[i.id]&&r.vals[i.d.id+'.pres']==='✓').length;
+ const nNo=ITEMS.filter(i=>r.vals[i.id]==='✗').length,nE=ITEMS.filter(i=>!r.vals[i.id]&&(r.vals[i.d.id+'.pres']==='✓'||i.id===i.d.id+'.pres'&&!!(r.nraw||{})[i.id])).length;
  put(row,1,Object.keys(r.vals).length?`Documenti presenti: ${pres} su ${app.length}   ·   Verifiche non superate (✗): ${nNo}   ·   Verifiche da completare a mano: ${nE}`:'Documenti presenti: ___ su ___   ·   Verifiche non superate (✗): ___   ·   Verifiche da completare a mano: ___',23);for(let c=2;c<=LAST;c++)put(row,c,'',23);span(row,1,row,LAST);H[row]=20;row++;
  if(r.ver){const v=String(r.ver).replace(/ · (?=[✓!] )/g,'\n');put(row,1,'Verifiche automatiche',21);put(row,2,v,22);for(let c=3;c<=LAST;c++)put(row,c,'',22);span(row,2,row,LAST);
   H[row]=Math.min(400,12*lines(v,190)+4);row++}
@@ -3587,7 +3587,7 @@ function sheetCumXml(cup,rs){
  line('Nota','Prospetto costruito con i CUP e i CIG indicati nelle tab: la coincidenza del CUP tra le tab riguarda i campi, non i documenti. Gli esiti di ogni colonna sono quelli dell\'export della singola tab.',21,23);
  for(const r of rs){
   const app=CL.docs.filter(d=>r.vals[d.id+'.pres']!=='NA'),pres=app.filter(d=>r.vals[d.id+'.pres']==='✓').length;
-  const nNo=ITEMS.filter(i=>r.vals[i.id]==='✗').length,nE=ITEMS.filter(i=>!r.vals[i.id]&&r.vals[i.d.id+'.pres']==='✓').length;
+  const nNo=ITEMS.filter(i=>r.vals[i.id]==='✗').length,nE=ITEMS.filter(i=>!r.vals[i.id]&&(r.vals[i.d.id+'.pres']==='✓'||i.id===i.d.id+'.pres'&&!!(r.nraw||{})[i.id])).length;
   line('CIG '+r.cig,(r.ogg?'Oggetto gara: '+r.ogg+'\n':'')+`Documenti presenti: ${pres} su ${app.length}   ·   Verifiche non superate (✗): ${nNo}   ·   Verifiche da completare a mano: ${nE}`,21,23);
   if(r.ver)line('Verifiche automatiche – CIG '+r.cig,String(r.ver).replace(/ · (?=[✓!] )/g,'\n'));
  }
