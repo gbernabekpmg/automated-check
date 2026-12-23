@@ -1883,6 +1883,46 @@ function dnshCount(){
    Esclusi: righe di intestazione/legenda («Sì/No», «Esito», «Legenda»), gruppi di opzioni adiacenti senza selezione, parole dentro frasi.
    Caselle grafiche: marcatori e opzioni abbinati per ordine nella riga (come per la dichiarazione); marcatori non interpretabili → unk. */
 const ANS_K=w=>/^n/i.test(w)&&!/^no$/i.test(w)?'na':/^s/i.test(w)?'si':'no';
+/* DTV-P6e · Risposte effettive per sezione. Per riga (M7c) solo se la struttura copre tutta la sezione: ogni pagina con tabella dai ruoli riconoscibili,
+   pagine non condivise con altre sezioni, righe della stessa scheda, nessuna riga non associata o a cavallo di pagina. Contano solo le celle Esito con una
+   risposta: casella selezionata, opzione unica, opzione seguita da testo aggiuntivo o con cella della domanda ambigua (da confermare). Esclusi intestazioni, domande, commenti, opzioni
+   non selezionate, celle vuote e righe di istruzione del catalogo DNSH. Altrimenti occorrenze testuali (dnshAns), con istruzioni e commenti prestampati
+   del catalogo esclusi dal testo e incertezza dichiarata. Stesso formato di dnshAns: gli esiti preliminari restano calcolati come prima. */
+let DC_PS;
+function dcPre(n){
+ if(!DC_PS){DC_PS=new Map;const C=dnshCat();if(C&&Array.isArray(C.S))for(const s of C.S){const I=[],P=[];for(const v of s.V)for(const r of v.r){if(!Array.isArray(r))I.push(r.i);else if(r[3]&&r[3].c!=null)P.push(r[3].c)}
+  const w=i=>dcN(C.T[i]).split(' '),rx=i=>new RegExp(String(C.T[i]).trim().split(/\s+/).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+'),'gi');
+  DC_PS.set(s.n,{I:[...new Set(I)].map(i=>({p:' '+w(i).slice(0,8).join(' ')+' ',re:rx(i)})),P:[...new Set(P)].map(rx)})}}
+ return DC_PS.get(n)||{I:[],P:[]};
+}
+function dnshAnsSec(d,o,O){
+ const n=+((/^(?:Scheda\s+)?(\d+)$/.exec(o.l||'')||[])[1]||0),cp=dcPre(n),tx=()=>{let t=o.t;for(const re of[...cp.P,...cp.I.map(x=>x.re)])t=t.replace(re,' ');const a=dnshAns(t);a.src='testo';return a},p=d.dpos;
+ const nr=why=>{const a=tx();a.why='occorrenze testuali: '+why;return a};
+ if(!n||!p||!p.risp||p.risp.err||!p.tab||p.tab.err)return nr('struttura per riga non disponibile');
+ const pg=o.pg||[];if(!pg.length)return nr('pagine della sezione non determinabili');
+ if(O.some(x=>x!==o&&(!x.l||(x.pg||[]).some(q=>pg.includes(q)))))return nr('pagina condivisa con un\'altra sezione o con testo non attribuito');
+ const T=p.risp.tabelle.filter(t=>pg.includes(t.pagina));
+ if(pg.some(q=>!T.some(t=>t.pagina===q&&t.ruoli)))return nr('tabella senza colonne Esito riconoscibili in almeno una pagina (p. '+pg.filter(q=>!T.some(t=>t.pagina===q&&t.ruoli)).join(', ')+')');
+ const AW=/(^|[^\p{L}\d])(s[iì]|no|non\s+applicabile|n\/a)(?![\p{L}\d])/iu;
+ if(T.some(t=>!t.ruoli&&(p.tab.pagine[t.tabella]||{celle:[]}).celle.some(c=>AW.test(c.testo||''))))return nr('altra tabella con possibili risposte nelle pagine della sezione');
+ const RW=p.risp.righe.filter(x=>pg.includes(x.pagina)&&x.stato!=='riga_descrittiva');
+ if(!RW.length)return nr('nessuna riga di controllo associata');
+ if(RW.some(x=>x.scheda&&x.scheda!==n))return nr('righe attribuite a un\'altra scheda');
+ if(RW.some(x=>x.stato==='non_associata'||x.stato==='non_ricostruita'))return nr('righe non associate o a cavallo di pagina');
+ const R={si:0,no:0,na:0,unk:0,lab:0,box:0,txt:0,src:'righe',rows:0},K={SI:'si',NO:'no',NON_APPLICABILE:'na'},c={agg:0,qamb:0,vuote:0,nonsel:0,altro:0,istr:0};
+ for(const x of RW){const q=' '+dcN(x.domanda)+' ';if(cp.I.some(i=>q.startsWith(i.p)))continue;R.rows++;let m;
+  if(x.stato==='selezione_rilevata'){R[K[x.risposta]]++;R.box++}
+  else if(x.stato==='estratta_da_confermare'){R[K[x.risposta]]++;R.txt++}
+  else if(x.stato==='ambigua'&&(m=/opzione seguita da testo aggiuntivo: «(\w+)»/.exec(x.motivo))&&K[m[1]]){R[K[m[1]]]++;R.txt++;c.agg++}
+  else if(x.stato==='ambigua'&&/^cella della domanda/.test(x.motivo)&&(m=dnshAnsCell({stato:'ricostruita',testo:x.testoOriginale||''})).risposta){R[K[m.risposta]]++;if(m.fonte==='casella')R.box++;else R.txt++;c.qamb++}
+  else if(x.stato==='senza_testo')c.vuote++;
+  else if(x.stato==='non_determinabile'&&/opzioni prestampate senza selezione|nessuna selezione/.test(x.motivo))c.nonsel++;
+  else if(x.stato==='non_determinabile')c.altro++;
+  else R.unk++}
+ c.istr=RW.length-R.rows;
+ R.det=[R.rows+(R.rows===1?' riga di controllo':' righe di controllo')+' (p. '+pg.join(', ')+')',c.agg&&c.agg+' con testo aggiuntivo nella cella Esito, da confermare',c.qamb&&c.qamb+' con cella della domanda ambigua, risposta da confermare',c.vuote&&'cella Esito senza testo in '+c.vuote,c.nonsel&&'opzioni senza selezione in '+c.nonsel,c.altro&&'testo non riconducibile a una risposta in '+c.altro,c.istr&&xlPl(c.istr,'istruzione prestampata del catalogo esclusa','istruzioni prestampate del catalogo escluse'),'intestazioni, domande e commenti esclusi'].filter(Boolean).join(', ');
+ return R;
+}
 function dnshAns(text){
  const R={si:0,no:0,na:0,unk:0,lab:0,box:0,txt:0},MK=new RegExp(DNSH_MK.source,'gi'),AW=/(^|[^\wÀ-ÿ'])(Sì|SÌ|SI'?|Si'?|sì|No|NO|Non applicabile|Non Applicabile|NON APPLICABILE|N\/A)(?![\wÀ-ÿ'])/g,keep=[];
  const st=k=>/[x✓✔☒☑⊠▣]/i.test(k)?1:/^[\[(]\s*[\])]$|^[☐□○◯❏❑▢]$/.test(k)?0:-1;
@@ -1940,8 +1980,8 @@ function dnshComp(ds,C){
  for(const d of F){const f=short(d.name);
   if(d.state!=='letto'||d.scan){out.push({lbl:'scheda non identificata',f,e:'NON_ESEGUIBILE',why:'checklist scansionata o testo non leggibile'});continue}
   const O=dnshOcc(d,dnshSchede(d.text),lblOf);let fm=null,nm=null;
-  for(const o of O){const l=o.l,t=o.t,a=dnshAns(t),cf=l&&C.list.some(x=>x.lbl===l&&x.conf),idf=!!l&&!cf,sn=a.si+a.no,ev=a.txt?'testo estratto, da confermare':'casella selezionata';
-   const ans=[a.si&&a.si+' Sì',a.no&&a.no+' No',a.na&&a.na+' Non applicabile'].filter(Boolean).join(', ')||'nessuna',why=[a.unk&&a.unk+' risposte non interpretabili',a.lab&&'intestazioni ed etichette prestampate escluse'].filter(Boolean).join('; ');
+  for(const o of O){const l=o.l,t=o.t,a=dnshAnsSec(d,o,O),cf=l&&C.list.some(x=>x.lbl===l&&x.conf),idf=!!l&&!cf,sn=a.si+a.no,ev=a.src==='righe'?(a.txt?'risposta nella cella Esito, da confermare':'casella selezionata nella cella Esito'):a.txt?'testo estratto, da confermare':'casella selezionata';
+   const ans=[a.si&&a.si+' Sì',a.no&&a.no+' No',a.na&&a.na+' Non applicabile'].filter(Boolean).join(', ')||'nessuna',why=[a.unk&&a.unk+' risposte non interpretabili',a.src==='righe'?a.det:a.lab&&'intestazioni ed etichette prestampate escluse',a.src!=='righe'&&a.why].filter(Boolean).join('; ');
    let e,n;
    if(!(st==='APPLICABILE'||st==='NON_APPLICABILE')){e='NON_ESEGUIBILE';n='esito DNSH non determinato ('+DNSH_LBL[st]+')'}
    else if(st==='APPLICABILE'){if(sn&&!a.unk){e='REQUISITO_MINIMO_RILEVATO';n='almeno una risposta Sì/No rilevata ('+ev+')'}else{e='DA_VERIFICARE';n=a.unk?'risposte non interpretabili':a.na?'solo risposte Non applicabile: nessuna risposta Sì/No confermata':'nessuna risposta Sì/No confermata'}}
@@ -1951,13 +1991,13 @@ function dnshComp(ds,C){
    let x2='';if(o.on>1){if(!(a.si+a.no+a.na)&&!a.unk)x2='; sezione senza risposte rilevate: può non essere pertinente, regime applicabile da verificare';
     if(st==='NON_APPLICABILE'&&a.na){if(fm===null){nm=dnshNaMot(d);fm=nm.src==='righe'?nm.R.some(r=>r.k==='commento'||r.k==='aggiunto'):!!nm.ok}
      const gs=/^Scheda \d+$/.test(l)?'S'+l.slice(7)+' sez. '+o.oi:null;if(fm&&(nm.src==='righe'?nm.R.some(r=>r.g===gs&&NA_MISS.includes(r.k)):!naMotivata(t).ok))x2+='; motivazione non riconoscibile in questa sezione'}}
-   out.push({lbl:l||'scheda non identificata',f,e,why:n+(why?' ('+why+')':'')+x2,ans,...(l?{v:o.v,oi:o.oi,on:o.on,pg:o.pg}:{})})}}
+   out.push({lbl:l||'scheda non identificata',f,e,why:n+(why?' ('+why+')':'')+x2,ans,src:a.src,...(l?{v:o.v,oi:o.oi,on:o.on,pg:o.pg}:{})})}}
  return out;
 }
 function dnshCompNote(R){
  const V=new Map;for(const x of R)if(x.on>1){const k=x.f+'\u0001'+x.lbl;V.set(k,[...(V.get(k)||[]),x])}
  const vl=[...V.values()].map(L=>L[0].lbl+' ('+L[0].f+'): '+L.length+' sezioni'+(L.every(x=>!x.v)?' (regime non determinabile)':'')+' – '+L.map(x=>(x.v||'sezione '+x.oi)+(x.ans&&x.ans!=='nessuna'?' con risposte':' senza risposte rilevate')).join(', ')+'; risposte non sommate tra sezioni, regime applicabile da verificare');
- return'Compilazione preliminare:\n'+R.map(x=>dnshOccLbl(x)+' ('+x.f+'): '+(x.ans?'occorrenze rilevate: '+x.ans+' – ':'')+x.why+' → '+COMP_LBL[x.e]).join('\n')+(R.some(x=>x.e!=='REQUISITO_MINIMO_RILEVATO')?'\nVerificare manualmente la compilazione delle schede indicate come da verificare, non eseguibili o con possibile incoerenza.':'')+(vl.length?'\nPiù sezioni della stessa scheda nello stesso file: '+vl.join('; ')+'.':'')+'\nEsito preliminare basato sul testo estratto (occorrenze, non righe): non attesta la conformità della checklist.';
+ return'Compilazione preliminare:\n'+R.map(x=>dnshOccLbl(x)+' ('+x.f+'): '+(x.ans?(x.src==='righe'?'risposte lette per riga: ':'occorrenze rilevate: ')+x.ans+' – ':'')+x.why+' → '+COMP_LBL[x.e]).join('\n')+(R.some(x=>x.e!=='REQUISITO_MINIMO_RILEVATO')?'\nVerificare manualmente la compilazione delle schede indicate come da verificare, non eseguibili o con possibile incoerenza.':'')+(vl.length?'\nPiù sezioni della stessa scheda nello stesso file: '+vl.join('; ')+'.':'')+(R.some(x=>x.src==='righe')?'\nEsito preliminare basato sulle risposte lette per riga nella colonna Esito dove la tabella è ricostruita'+(R.some(x=>x.src!=='righe')?' e sul testo estratto (occorrenze, non righe) altrove':'')+': non attesta la conformità della checklist.':'\nEsito preliminare basato sul testo estratto (occorrenze, non righe): non attesta la conformità della checklist.');
 }
 function dnshSum(C){
  const nS=C.list.length,num=C.list.filter(x=>x.num).map(x=>x.num),oth=C.list.filter(x=>!x.num).map(x=>x.lbl),j=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a.join('');
@@ -2798,7 +2838,10 @@ function xlDncComp(e,raw,X){
   if(!L.some(cp))return h+(nd?L.length+' sezioni, regime non determinabile, nessuna compilata':xlJ(L.map(x=>x.v))+' non compilati')+'. Regime applicabile da verificare.';
   return h+(nd?L.length+' sezioni, regime non determinabile: ':'')+L.map(x=>(x.v||'sez. '+x.oi)+' '+(cp(x)?'compilat':'non compilat')+(x.v?'o':'a')).join(', ')+'. Regime applicabile da verificare.'+mt});
  const cnt=R.filter(x=>x.ans&&x.ans!=='nessuna'),onlyNA=cnt.every(x=>/^\d+ Non applicabile$/.test(x.ans)),o=[];
- if(cnt.length)o.push((onlyNA?'Occorrenze NA: ':'Occorrenze: ')+cnt.map(x=>lb(x)+': '+(onlyNA?x.ans.replace(/ Non applicabile$/,''):x.ans.replace(/Non applicabile/g,'NA'))+(x.n>1?' in ciascuno':'')+(/casella selezionata/.test(x.why)?' (casella)':'')).join('; ')+'.');
+ const rw=cnt.filter(x=>x.src==='righe'),tx=cnt.filter(x=>x.src!=='righe'),cl=x=>lb(x)+': '+(onlyNA?x.ans.replace(/ Non applicabile$/,''):x.ans.replace(/Non applicabile/g,'NA'))+(x.n>1?' in ciascuno':'')+(/casella selezionata/.test(x.why)?' (casella)':'')+(/con testo aggiuntivo/.test(x.why)?' ('+x.why.match(/(\d+) con testo aggiuntivo/)[1]+' con testo aggiuntivo)':'');
+ /* DTV-P6e: risposte lette per riga nella colonna Esito distinte dalle occorrenze testuali */
+ if(rw.length)o.push((onlyNA?'Risposte NA per riga: ':'Risposte per riga: ')+rw.map(cl).join('; ')+'.');
+ if(tx.length)o.push((onlyNA?'Occorrenze NA: ':'Occorrenze: ')+tx.map(cl).join('; ')+(rw.length?' (testo, non righe)':'')+'.');
  o.push(...vs);
  const inc=R.filter(x=>x.e==='POSSIBILE_INCOERENZA');if(inc.length)o.push('Possibile incoerenza (Sì/No con DNSH non applicabile): '+inc.map(lb).join(', ')+'.');
  const rs=x=>{const w=x.why.replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g,'').trim();return/scheda non identificata$/.test(w)?(x.lbl==='scheda non identificata'?'':'scheda non identificata'):/nessuna risposta individuata/.test(w)?'nessuna risposta rilevata':/non interpretabili/.test(w)?'risposte non interpretabili':/nessuna risposta Sì\/No/.test(w)?'nessuna risposta Sì/No':w};
