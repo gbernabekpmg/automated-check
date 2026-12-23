@@ -1390,6 +1390,8 @@ function propose(){
   M[d.id]=parts.join(' · ');
  }
  dnshApply(P,set);
+ /* DTV-RAC: varianti nella nota della presenza; esito ✓ invariato */
+ if(P['rac.pres']&&P['rac.pres'].e==='✓'){const RA=racInfo();if(RA.length)P['rac.pres'].n=racDet(RA)}
  const te=teCheck();
  if(te.note)set('coi.te',te.e,te.note);
  if(te.tes&&P['tes.pres'])P['tes.pres'].n=te.tes;
@@ -2356,6 +2358,72 @@ function rupOf(cup){const R=AR()[cup];return R&&R[3]?R[3]:''}
 const DCL_RX=/sottoscritt[oa](?:\s*\/\s*[oa])?\s*[:,]?\s+([A-Za-zÀ-ÿ'’ ]{4,60}?)\s*,?\s*(?:nat[oa]\b|C\.?\s?F\b|codice fiscale|residente|in qualit)/gi;
 const dclOk=n=>{const t=nrm(n);return t.length>=2&&t.length<=5&&!t.some(x=>/^(NOME|COGNOME|IL|LA|SOTTOSCRITTO|SOTTOSCRITTA)$/.test(x))};
 const sameName=(a,b)=>nameIn(a,new Set(nrm(b)))||nameIn(b,new Set(nrm(a)));
+/* DTV-RAC · varianti dell'attestazione di regolarità amministrativo-contabile, per file e dal solo contenuto (mai dal nome del file
+   né dalle firme): competenza indicata nell'intestazione «(parte di competenza del …)», richiami a note/attestazioni dei singoli soggetti,
+   struttura dei blocchi. Informativo: nessun esito, nessun ruolo attribuito ai firmatari, nessuna somma di firme tra documenti;
+   conformità, completezza e adeguatezza dei firmatari restano all'operatore.
+   v: unica (i soggetti attestano direttamente in un solo documento) · dg (riepilogativa: richiama note/attestazioni dei singoli soggetti)
+      · comp (competenza: RUP, GEF, DEC, DL, DEC/DL o altra indicata) · amb (indicazioni incompatibili) · nd (non determinabile) */
+const RAC_LOW=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").replace(/\ufffd/g,'a').replace(/[ \t\u00a0]+/g,' ').toLowerCase();
+function racRole(t){const r=[];
+ if(/\br\.?\s?u\.?\s?p\b|responsabile unico|responsabile del procedimento/.test(t))r.push('RUP');
+ if(/gestione economico[\s-]*finanziari|\bs\.?\s?c\.?\s?gef\b|\bgef\b|\bsef\b|ragioneria/.test(t))r.push('GEF');
+ if(/direttore dell'?\s?esecuzione|\bd\.?\s?e\.?\s?c\b/.test(t))r.push('DEC');
+ if(/direttore (?:dei )?lavori|\bd\.?\s?l\b/.test(t))r.push('DL');
+ if(/legale rappresentante/.test(t))r.push('legale rappresentante');
+ if(/direttore generale/.test(t))r.push('DG');
+ return r}
+const racDL=r=>{const c=r.filter(x=>x!=='DEC'&&x!=='DL');return r.includes('DEC')&&r.includes('DL')?[...c,'DEC/DL']:r};
+function racFile(x){
+ const f=short(x.name),o={f,v:'nd',comp:[],ev:[],role:'',rc:[],dich:'',why:'',nprot:0,nph:0};
+ if(x.scan||x.state!=='letto'||!(x.text||'').trim()){o.why='testo non leggibile';return o}
+ const t=RAC_LOW(x.text).replace(/\s*\n\s*/g,' '),iS=t.search(/\b(?:il|la)(?: ?\/ ?(?:il|la))? sottoscritt[oa]\b/);
+ /* competenze dichiarate nell'intestazione */
+ const H=[...t.matchAll(/parte di competenza (?:del(?:la|lo|l')?|dei)?\s*([^)\n]{2,140})/g)].map(m=>m[1].trim());
+ /* citazioni dal testo originale (solo per le evidenze) */
+ const oT=String(x.text||'').replace(/[’‘`´]/g,"'");let HO=[...oT.replace(/\s*\n\s*/g,' ').matchAll(/parte di competenza\s+(?:del(?:la|lo|l')?|dei)?\s*([^)\n]{2,140})/gi)],HOF=HO.map(m=>m[0].replace(/\s+/g,' ').trim());HO=HO.map(m=>m[1].replace(/\s+/g,' ').trim());
+ const hr=H.map(h=>{const r=racDL(racRole(h)).filter(x=>x!=='legale rappresentante'&&x!=='DG');return r.length?r:['altro: '+h.replace(/\s+/g,' ').slice(0,80)]});
+ if(HO.length===H.length)hr.forEach((r,i)=>{if(/^altro: /.test(r[0]))r[0]='altro: '+HO[i].slice(0,80)});
+ /* ruolo dichiarato dal sottoscrittore («in qualità di …»), distinto dal firmatario */
+ const oS=oT.search(/\b(?:il|la)(?: ?\/ ?(?:il|la))? sottoscritt[oa]\b/i),QO=[...(oS<0?oT:oT.slice(oS)).replace(/\s*\n\s*/g,' ').matchAll(/in qualit(?:à|a'?|\ufffd) di\s*([^,;]{2,140})/gi)].map(m=>m[1].replace(/\s+/g,' ').trim());
+ o.roles=[...new Set(QO)];o.role=o.roles[0]||'';
+ const qr=racRole(RAC_LOW(o.role));
+ /* richiami a note/attestazioni dei singoli soggetti («nota protocollo … a firma del …») */
+ const RC=[...t.matchAll(/(?:not[ae] (?:di )?protocollo|attestazion\w*)[^\n]{0,120}?a firma (?:del(?:la|lo|l')?|dei)?\s*([^\n]{2,90})/g)];
+ for(const m of RC){const r=racDL(racRole(m[1].split(/\b(?:dott|ing|attestante)\b|_{2,}/)[0]));for(const k of r)if(!o.rc.includes(k)&&k!=='legale rappresentante')o.rc.push(k)}
+ o.nprot=(t.match(/nota protocollo\s*(?:nr|n)\.?\s*[\w\/-]*\d[\w\/-]*\s*del\s*\d/g)||[]).length;o.nph=(t.match(/nota protocollo\s*(?:nr|n)\.?\s*_{3,}/g)||[]).length;
+ const dn=[];for(const m of(x.text||'').matchAll(DCL_RX))if(dclOk(m[1])&&!dn.some(n=>sameName(n,m[1].trim())))dn.push(m[1].trim());o.dich=dn.length===1?dn[0]:'';o.dichN=dn;
+ /* blocchi di contenuto per competenza (template regionali: punti RUP, tabella e punti GEF, controllo DEC/DL) */
+ const B=[];if((t.match(/le spese (?:rendicontate|sostenute) sono/g)||[]).length>=3&&/corrispondenti a quelle effettivamente sostenute/.test(t))B.push('RUP');
+ if(/ordinativ\w* di pagamento|estremi versamento iva|num\.? mand/.test(t))B.push('GEF');
+ if(/controllo tecnico,? contabile e amministrativo/.test(t)&&/regolare esecuzione/.test(t))B.push('DEC/DL');
+ if(H.length){o.ev.push('intestazione «('+(HOF.length===H.length?HOF:H.map(h=>'parte di competenza '+h)).join(')» e «(')+')»');const all=[...new Set(hr.flat())];
+  if(all.length>1){o.v='amb';o.comp=all;o.why='più competenze indicate nello stesso file'}else{o.v='comp';o.comp=all}}
+ else if(!/regolarita'? amministrativ/.test(t)){o.why='titolo dell\'attestazione non rilevato'}
+ else if(o.rc.length){o.v='dg';o.ev.push('richiami a note/attestazioni dei singoli soggetti')}
+ else if(B.length>1){o.v='unica';o.ev.push('blocchi di più competenze nello stesso documento ('+B.join(', ')+')')}
+ else if(B.length===1){o.v='comp';o.comp=[B[0]];o.ev.push('struttura del blocco '+B[0]+' (intestazione di competenza assente)')}
+ else o.why='né intestazione di competenza, né richiami, né blocchi riconoscibili';
+ /* DEC e DL distinti solo se il ruolo specifico è indicato senza alternativa */
+ if(o.v==='comp'&&o.comp.length===1&&/^(DEC|DL|DEC\/DL)$/.test(o.comp[0])){const r=racDL([...new Set([...racRole(H.join(' ')),...qr,...racRole((t.match(/\bil (?:dec|direttore[^\n]{0,40})\s*$/m)||[''])[0])].filter(k=>k==='DEC'||k==='DL'))]);o.comp=[r.includes('DEC/DL')||!r.length?'DEC/DL':r[0]]}
+ /* ruolo dichiarato non coerente con la competenza indicata: solo segnalazione */
+ if(o.v==='comp'&&qr.length){const c=o.comp[0],ok=qr.some(r=>r===c||c==='DEC/DL'&&(r==='DEC'||r==='DL')||(c==='DEC'||c==='DL')&&(r==='DEC'||r==='DL'));if(!ok&&!/^altro/.test(c))o.mis=qr.filter(r=>r!=='DG'||c!=='GEF').join('/')}
+ return o}
+function racInfo(){const F=live().filter(x=>x.tipo==='rac'&&x.state!=='errore');
+ return F.map(x=>{const o=racFile(x),sg=x.sigs.filter(s=>s.kind!=='Marca temporale'),idn=sg.filter(s=>s.ok!==false&&xlIdf(s)).map(xlCn);
+  o.ns=sg.filter(s=>s.ok!==false).length;o.ko=sg.filter(s=>s.ok===false).length;o.kinds=[...new Set(sg.map(s=>s.kind))];o.who=[...new Set(idn)];o.un=sg.filter(s=>s.ok!==false&&!xlIdf(s)).length;
+  o.ts=x.sigs.length-sg.length;o.chk=!sg.length&&(x.sigChk||x.chk||x.state!=='letto')?(x.sigMsg||'verifica non eseguibile'):'';
+  o.okI=sg.filter(s=>s.ok===true).length;o.ndI=sg.filter(s=>s.ok!==true&&s.ok!==false).length;
+  /* firmatario e dichiarante: confronto solo per nominativo, senza attribuire ruoli */
+  o.sd=o.dich&&o.who.length?(o.who.some(w=>sameName(w,o.dich))?'si':'no'):'';
+  return o})}
+const RAC_LBL=o=>o.v==='unica'?'attestazione unica':o.v==='dg'?'attestazione riepilogativa del DG':o.v==='comp'?(/^altro: /.test(o.comp[0])?'attestazione di competenza ('+o.comp[0].slice(7)+')':'attestazione di competenza '+o.comp[0]+(o.comp[0]==='DEC/DL'?', ruolo da verificare':'')):o.v==='amb'?'variante ambigua ('+o.comp.join(', ')+')':'variante non determinabile';
+function racDet(R){
+ return'Varianti RAC riconosciute dal contenuto (non dal nome del file né dalle firme; conformità, completezza e adeguatezza dei firmatari da verificare a cura dell\'operatore):\n'+R.map(o=>'– '+o.f+': '+RAC_LBL(o)+(o.why?' ('+o.why+')':'')+(o.ev.length?'; evidenza: '+o.ev.join('; '):'')
+  +(o.roles.length>1?'; ruoli dichiarati: «'+o.roles.map(r=>r.slice(0,90)).join('»; «')+'»':o.role?'; ruolo dichiarato: «'+o.role.slice(0,90)+'»':'; ruolo dichiarato non rilevato')+(o.mis?' – non coerente con la competenza indicata, da verificare':'')+(o.dich?'; dichiarante: '+o.dich:o.dichN.length>1?'; dichiaranti: '+o.dichN.join('; '):'')
+  +(o.rc.length?'; richiami a note/attestazioni di: '+o.rc.join(', ')+(o.nprot||o.nph?' (estremi compilati '+o.nprot+', da compilare '+o.nph+')':''):'')
+  +'; firme: '+(o.ns||o.ko?(o.ns+o.ko)+' firm'+(o.ns+o.ko===1?'a':'e')+' digital'+(o.ns+o.ko===1?'e':'i')+' ('+o.kinds.join(', ')+')'+(o.who.length?', firmatari identificati: '+o.who.join('; '):'')+(o.un?', '+o.un+' con firmatario non identificato':'')+(o.ko?', '+o.ko+' con impronta diversa':'')+(o.ndI?', '+o.ndI+' con integrità non determinabile':'')+'; controllo di integrità solo sull\'impronta, '+XL_LIM:o.chk?'verifica della firma digitale non eseguibile ('+o.chk+')':'nessuna firma digitale rilevata (non esclude una firma autografa)')
+  +(o.ts?'; '+o.ts+' marca temporale non conteggiata come firma':'')+(o.sd==='no'?'; firmatari identificati diversi dal dichiarante: da verificare (nessun ruolo attribuito ai firmatari)':o.sd==='si'?'; dichiarante tra i firmatari identificati':'')).join('\n')}
 /* RUP dichiarato: dichiarante che, nelle attestazioni di conflitto di interessi, si qualifica esplicitamente come RUP.
    st: A coincide con l'elenco · B diverso · C non identificabile · D più RUP contraddittori · X elenco senza RUP · '' nessuna dichiarazione leggibile.
    dr (RUP dichiarato usato per la verifica a cascata delle firme): solo in B e se la dichiarazione è firmata digitalmente dal dichiarante. */
@@ -3082,6 +3150,28 @@ function xlCoiTe(e,raw,X){
  return s.filter(Boolean).join(' ');
 }
 /* nota operativa: generatore strutturato per famiglia, altrimenti xlNote sulla nota originale; s = generata da dati strutturati */
+/* DTV-RAC: nota operativa delle varianti; firme solo se più file e solo come presenza per file (conteggi e integrità nella riga Firma e nel Dettaglio) */
+function xlRac(){
+ const R=racInfo();if(!R.length)return null;
+ const L=o=>xlCap(RAC_LBL(o)),one=R.length===1,o=[];
+ if(one){const x=R[0];o.push((x.v==='nd'||x.v==='amb'?'Variante RAC '+RAC_LBL(x).replace(/^variante /,''):L(x))+(x.v==='dg'&&x.rc.length?': richiama '+xlJ(x.rc):'')+'.');
+  if(x.v==='dg'&&x.nph&&!x.nprot)o.push('Estremi delle note da compilare.');}
+ else{
+  const C=R.filter(x=>x.v==='comp'),G=new Map;for(const x of C){const k=x.comp[0];G.set(k,[...(G.get(k)||[]),x.f])}
+  const oth=R.filter(x=>x.v==='unica'||x.v==='dg');
+  for(const x of oth)o.push(L(x)+(x.v==='dg'&&x.rc.length?': richiama '+xlJ(x.rc):'')+' ('+x.f+').');
+  if(G.size===1&&!oth.length){const[k,f]=[...G][0];o.push('Attestazioni di competenza '+(/^altro: /.test(k)?k.slice(7):k)+' ('+f.length+' file).')}
+  else if(G.size)o.push((oth.length?'Competenze':'Attestazioni separate')+': '+xlJ([...G].map(([k,f])=>(/^altro: /.test(k)?k.slice(7):k)+(f.length>1?' ('+f.length+' file)':'')))+'.');
+  if(C.some(x=>x.comp[0]==='DEC/DL'))o.push('DEC/DL: ruolo da verificare.');
+  const ns=R.filter(x=>!x.ns&&!x.ko&&(x.v!=='nd'||x.why!=='testo non leggibile'));if(ns.length)o.push('Senza firma digitale: '+xlJ(ns.map(x=>x.f))+'.');}
+ const am=R.filter(x=>x.v==='amb'),nd=R.filter(x=>x.v==='nd');
+ if(!one){if(am.length)o.push('Variante ambigua: '+xlJ(am.map(x=>x.f))+'.');if(nd.length)o.push('Variante non determinabile: '+xlJ(nd.map(x=>x.f+(x.why==='testo non leggibile'?' (testo non leggibile)':'')))+'.')}
+ else if(R[0].v==='nd'&&R[0].why==='testo non leggibile')o[0]='Variante RAC non determinabile (testo non leggibile).';
+ const mis=R.filter(x=>x.mis);if(mis.length)o.push(mis.map(x=>(one?'R':x.f+': r')+'uolo dichiarato ('+x.mis+') diverso dalla competenza indicata').join('; ')+'.');
+ const sd=R.filter(x=>x.sd==='no');if(sd.length)o.push((one?'Firmatario':'Firmatario in '+xlJ(sd.map(x=>x.f)))+' diverso dal dichiarante.');
+ if(am.length||nd.length||mis.length||sd.length)o.push('Verifica manuale.');
+ return o.join(' ');
+}
 function xlBrief(id,e,raw,X,ctx){
  const[di,k]=id.split('.'),d=CL.docs.find(x=>x.id===di);let b=null;
  try{
@@ -3097,6 +3187,7 @@ function xlBrief(id,e,raw,X,ctx){
   else if(id==='tes.pres'&&raw&&e!=='✗')b=xlTes(e,raw,X);
   else if(id==='tea.pres'&&raw&&e!=='✗')b=xlTea(e,raw,X);
   else if(id==='coi.te'&&raw)b=xlCoiTe(e,raw,X);
+  else if(id==='rac.pres'&&raw&&/^Varianti RAC riconosciute dal contenuto/.test(raw))b=xlRac();
  }catch(err){console.warn('xlBrief: nota sintetica non generata per '+id,err);b=null}
  return b===null||b===undefined?{n:xlNote(id,e,raw,ctx),s:false}:{n:b,s:true};
 }
