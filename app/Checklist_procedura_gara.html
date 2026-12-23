@@ -1858,13 +1858,15 @@ function dnshMerge(r,p){
  return{k,amb};
 }
 function dnshCount(){
- const F=live().filter(x=>x.tipo==='dnc'&&x.state!=='errore'),G=new Map,U=[],nid=[],amb=[],CD=[],VR=[];
+ const F=live().filter(x=>x.tipo==='dnc'&&x.state!=='errore'),G=new Map,U=[],nid=[],amb=[],CD=[],VR=[],RV=[];
  for(const d of F){const f=short(d.name);if(d.state!=='letto'||d.scan){nid.push(f+': checklist scansionata o testo non leggibile');continue}
   const S0=dnshSchede(d.text),r=dnshMerge(S0,d.dpos),RG=new Map;r.amb.forEach(a=>amb.push(f+': '+a));
-  for(const o of dnshOcc(d,S0,x=>x&&x.num?String(x.num):''))if(o.l)RG.set(+o.l,[...(RG.get(+o.l)||[]),o.v]);if(!r.k.length&&!r.amb.length)nid.push(f+': checklist presente, ma identificativo della scheda non determinabile');
+  const OC=dnshOcc(d,S0,x=>x&&x.num?String(x.num):'');for(const o of OC)if(o.l)RG.set(+o.l,[...(RG.get(+o.l)||[]),o.v]);if(!r.k.length&&!r.amb.length)nid.push(f+': checklist presente, ma identificativo della scheda non determinabile');
   /* DTV-P6c: numero e denominazione entrambi presenti: denominazione del catalogo di un'altra scheda = discordanza (evidenze conservate, scheda contata una volta per numero) */
   for(const x of r.k)if(x.num&&x.name&&!x.bn&&!x.bt){const c=dnshCatNm(x.name,{alt:1,min:1,tr:1});if(c&&c.nums.length&&!c.nums.includes(x.num)){const m=f+': Scheda '+x.num+': numero e denominazione discordanti («'+x.name.slice(0,60)+'» corrisponde nel catalogo DNSH alla Scheda '+c.nums.join(' o ')+'; entrambe le evidenze conservate, scheda contata come Scheda '+x.num+')';amb.push(m);CD.push({f,num:x.num,cat:c.nums,m})}}
   for(const n of new Set(r.k.map(x=>x.num).filter(Boolean))){const tx=S0.sec.filter(z=>z.key&&z.key.num===n).map(z=>(z.h||'')+'\n'+z.t.join('\n')).join('\n'),v=dnshVer(n,tx||d.text);if(v&&(v.v!=='ND'||v.ev.length))VR.push({f,num:n,...v})}
+  /* DTV-P6d: regime e sottovariante del modello per sezione (informativo: nessun effetto su conteggi, varianti P2, esiti) */
+  for(const o of OC)if(o.l){const g=dnshRegCat(+o.l,o);if(g)RV.push({f,num:+o.l,oi:o.oi,on:o.on,pg:o.pg,...g})}
   for(const x of r.k){const s={f,pg:x.pg,how:x.how};if(x.num){const g=G.get(x.num)||{num:x.num,names:[],files:new Set,src:[],reg:new Map,bn:true};g.files.add(f);g.src.push(s);g.reg.set(f,RG.get(x.num)||[null]);if(x.name)g.names.push({n:x.name,f});g.bn=g.bn&&!!(x.bn||x.bt);G.set(x.num,g)}else U.push({n:x.name,f,s})}}
  for(const g of G.values()){const c=[];g.names.forEach((a,i)=>g.names.slice(i+1).forEach(b=>{if(!schCmp(a.n,b.n))c.push('«'+a.n+'» ('+a.f+') e «'+b.n+'» ('+b.f+')')}));if(c.length){g.conf=true;amb.push('Scheda '+g.num+': denominazioni incompatibili: '+c.slice(0,2).join('; '))}}
  const W=[];
@@ -1875,7 +1877,7 @@ function dnshCount(){
  const vx=(a,b)=>a===b||a==='R1/R2'||b==='R1/R2'||a.startsWith(b+' ')||b.startsWith(a+' ');
  for(const x of list){if(!x.reg||x.files.size<2)continue;const R=[...x.files].map(f=>x.reg.get(f)||[null]);
   if(R.some(v=>v.includes(null)))x.rnd=true;else if(R.every((a,i)=>R.every((b,j)=>i===j||a.every(p=>b.every(q=>!vx(p,q))))))x.vd=true}
- return{nF:F.length,list,nid,amb,dup:list.filter(x=>x.files.size>1&&!x.vd),vd:list.filter(x=>x.vd),cd:CD,ver:VR};
+ return{nF:F.length,list,nid,amb,dup:list.filter(x=>x.files.size>1&&!x.vd),vd:list.filter(x=>x.vd),cd:CD,ver:VR,rg:RV};
 }
 /* M5 · risposte effettivamente rilevate in una sezione di checklist DNSH (testo estratto da pdf.js, senza coordinate né campi modulo).
    Esclusi: righe di intestazione/legenda («Sì/No», «Esito», «Legenda»), gruppi di opzioni adiacenti senza selezione, parole dentro frasi.
@@ -1924,7 +1926,7 @@ function dnshOcc(d,r,keyOf){
   const v=dnshReg(hd.join(' ')),nums=x.t.map(z=>(z.match(DV_NUM)||[])[1]).filter(Boolean).map(Number),small=t.replace(/\s+/g,'').length<150;
   const cont=last&&last.l===l&&!(last.v&&v&&last.v!==v)&&(!nums.length&&small||!last.nums.length&&last.small||!!last.nums.length&&!!nums.length&&nums[0]>=Math.max(...last.nums)&&nums[0]>last.nums[0]);
   if(cont){last.t+='\n'+t;last.nums.push(...nums);last.small=last.small&&small;last.v=last.v||v;for(const p of pg)if(!last.pg.includes(p))last.pg.push(p)}
-  else{last={l,t:'\n'+t,v,nums,small,pg};O.push(last)}}
+  else{last={l,t:'\n'+t,v,nums,small,pg,hd:hd.join('\n')};O.push(last)}}
  for(const o of O)if(o.l){const z=O.filter(y=>y.l===o.l);o.on=z.length;o.oi=z.indexOf(o)+1}
  return O;
 }
@@ -1969,6 +1971,7 @@ function dnshSum(C){
  if(C.vd&&C.vd.length)t+='. Varianti in file distinti (non duplicati): '+C.vd.map(x=>x.lbl+' – '+[...x.files].map(f=>x.reg.get(f).join(', ')+': '+f).join('; ')).join(' · ');
  if(C.nid.length)t+='. Schede non identificate (verifica manuale): '+C.nid.join('; ');
  if(C.amb.length)t+='. Ambiguità (verifica manuale): '+C.amb.join('; ');
+ if(C.rg&&C.rg.length)t+='. Regime e sottovariante del modello (catalogo DNSH; informativo, il regime applicabile all\'intervento non è dedotto): '+C.rg.map(dnshRegTxt).join(' · ');
  if(C.ver&&C.ver.length)t+='. Versione del modello (catalogo DNSH): '+C.ver.map(v=>'Scheda '+v.num+' ('+v.f+'): '+DC_VER[v.v]+(v.why?' – '+v.why:'')+(v.ev.length?' ['+v.ev.join('; ')+']':'')).join(' · ');
  return t;
 }
@@ -2040,6 +2043,60 @@ function dnshVer(n,txt){
  if(tN>=2)return{v:'NEW',why:'',ev};
  return{v:'ND',why:'',ev:[]};/* una sola domanda propria della versione .NEW: evidenza debole, non riportata */
 }
+/* DTV-P6d · Regime (R1, R2, modello unico per entrambi i regimi) e sottovariante del modello per sezione di checklist. Informativo:
+   non deduce il regime applicabile all'intervento, non cambia conteggi, varianti della compilazione preliminare (P2) né esiti.
+   Fonti: etichetta esplicita nell'intestazione della sezione («Regime 1», «Regime 2», «Regime 1 MCC/EC/RI», «sia … Regime 1 sia … Regime 2»,
+   nome della sottovariante del catalogo) e domande strutturalmente distintive: testi presenti nel catalogo (.NEW e storico) in varianti
+   di un solo regime o di una sola sottovariante della stessa scheda; esclusi i testi comuni, quelli delle varianti senza regime e i testi
+   contenuti in domande di altre varianti. Almeno due domande distintive concordi e nessuna di segno opposto; mai dal nome del file né
+   dall'ordine delle pagine. Evidenze insufficienti o discordanti = regime non determinabile. */
+let DC_RG;
+function dcRgIdx(){
+ if(DC_RG!==undefined)return DC_RG;const C=dnshCat();if(!C||!Array.isArray(C.S)||!Array.isArray(C.T))return DC_RG=null;const M=new Map,HA=(C.H&&C.H.V)||[];
+ const mk=p=>new RegExp(' '+p.split(' ').join('(?: \\S+){0,3}? ')+' ');
+ for(const s of C.S){const V=[...s.V.map(v=>({rg:v.rg||null,sv:v.sv||null,h:false,v})),...HA.filter(v=>v.n===s.n).map(v=>({rg:v.rg||null,sv:null,h:true,v}))];
+  const Q=V.map(x=>[...new Set(x.v.r.filter(Array.isArray).map(r=>r[1]).filter(i=>i!=null))].map(i=>' '+dcN(C.T[i])+' ')),P=new Map;
+  /* prefisso più corto (da 8 a 30 parole, o domanda breve intera di almeno 5 parole) che distingue la domanda; varianti titolari = varianti con una domanda che lo contiene */
+  Q.forEach(q=>q.forEach(t=>{const W=t.trim().split(' ');let best=null;
+   if(W.length<5||t.trim().length<25)return;for(let k=Math.min(8,W.length);k<=Math.min(30,W.length);k=k+2>W.length&&k<W.length?W.length:k+2){const p=W.slice(0,k).join(' ');const re=mk(p),o=V.map((_,j)=>j).filter(j=>Q[j].some(u=>re.test(u)));
+    best={p,re,o};if(o.length<V.length&&new Set(o.map(j=>V[j].rg)).size===1)break}
+   if(best&&best.o.length<V.length&&!P.has(best.p))P.set(best.p,best)}));
+  const L=[...P.values()].map(x=>({re:x.re,o:x.o}));
+  const rs=new Set(s.V.map(v=>v.rg));
+  M.set(s.n,{V,L,multi:s.V.length>1,uni:s.V.length===1&&s.V[0].rg==='R1+R2',rs,svs:[...new Set(s.V.map(v=>v.sv).filter(Boolean))]})}
+ return DC_RG=M;
+}
+const DR_LBL=r=>r==='R1+R2'?'modello unico per entrambi i regimi':r==='R1'?'Regime 1':r==='R2'?'Regime 2':'regime non determinabile';
+/* o: occorrenza di dnshOcc (testo della sezione e delle sue prosecuzioni, intestazione, regime dell'etichetta letto da P2) */
+function dnshRegCat(n,o){
+ const I=dcRgIdx(),s=I&&I.get(n);if(!s)return null;const z=' '+dcN(o.t)+' ',ev=[];
+ const top=[o.hd||''];for(const ln of String(o.t||'').split('\n').filter(x=>x.trim())){if(DV_TH.test(ln)||DC_CTX.test(ln)||top.length>12)break;top.push(ln)}
+ const tp=top.join(' ').replace(/\s+/g,' ');let lab=o.v||null;if(!lab&&DV_BOTH.test(tp))lab='R1/R2';
+ const lR=lab?(lab==='R1/R2'?'R1+R2':lab.split(' ')[0]):null;let lS=lab&&lab.includes(' ')?lab.split(' ')[1]:null;
+ if(!lS){const tz=' '+dcN(tp)+' ',h=s.svs.filter(v=>!/^(MCC|EC|RI)$/.test(v)&&tz.includes(' '+dcN(v)+' '));if(h.length===1)lS=h[0]}
+ if(lab)ev.push('etichetta «'+(lab==='R1/R2'?'sia Regime 1 sia Regime 2':DR_LBL(lR)+(lS&&lab.includes(' ')?' '+lS:''))+'»');
+ if(lS&&!(lab&&lab.includes(' ')))ev.push('etichetta della sottovariante «'+lS+'»');
+ const hit=s.multi?s.L.filter(q=>q.re.test(z)):[],cR={R1:0,R2:0},cV=new Map;
+ for(const q of hit){const rg=new Set(q.o.map(j=>s.V[j].rg));if(rg.size===1&&!rg.has(null)&&!rg.has('R1+R2'))cR[[...rg][0]]++;
+  const nv=q.o.filter(j=>!s.V[j].h);if(q.o.length===1&&nv.length===1&&s.V[nv[0]].sv)cV.set(s.V[nv[0]].sv,(cV.get(s.V[nv[0]].sv)||0)+1)}
+ if(cR.R1)ev.push(cR.R1+' domand'+(cR.R1===1?'a propria':'e proprie')+' del Regime 1');if(cR.R2)ev.push(cR.R2+' domand'+(cR.R2===1?'a propria':'e proprie')+' del Regime 2');
+ for(const[k,c]of cV)ev.push(c+' domand'+(c===1?'a propria':'e proprie')+' della sottovariante '+k);
+ const qd=cR.R1>0&&cR.R2>0,qR=!qd&&cR.R1>=2?'R1':!qd&&cR.R2>=2?'R2':null;let r=null,src='',why='';
+ if(lR==='R1+R2'){if(qd||cR.R1||cR.R2)why='evidenze discordanti (etichetta per entrambi i regimi e domande proprie di un solo regime)';else{r='R1+R2';src='etichetta'}}
+ else if(lR){if(qd||qR&&qR!==lR||(lR==='R1'?cR.R2:cR.R1))why='evidenze discordanti tra etichetta e domande distintive';else{r=lR;src=qR?'etichetta e domande distintive':'etichetta'}}
+ else if(qd)why='evidenze discordanti (domande proprie di entrambi i regimi)';
+ else if(qR){r=qR;src='domande distintive'}
+ else if(cR.R1||cR.R2)why='evidenze insufficienti (una sola domanda distintiva)';
+ let sv=null,svs='',svw='';const cs=[...cV].filter(([,c])=>c>0),c2=cs.filter(([,c])=>c>=2);
+ if(lS){if(cs.some(([k])=>k!==lS))svw='sottovariante: evidenze discordanti tra etichetta e domande distintive';else{sv=lS;svs='etichetta'}}
+ else if(cs.length===1&&c2.length===1){sv=c2[0][0];svs='domande distintive'}
+ else if(cs.length>1)svw='sottovariante: evidenze discordanti';else if(cs.length)svw='sottovariante: evidenze insufficienti';
+ if(sv&&r&&r!=='R1+R2'){const ok=s.V.some(x=>!x.h&&x.sv===sv&&(!x.rg||x.rg===r));if(!ok){svw='sottovariante «'+sv+'» non prevista dal catalogo per il '+DR_LBL(r);sv=null}}
+ if(!r&&!why&&!sv&&!svw&&!ev.length)return null;
+ const nt=r&&r!=='R1+R2'&&s.uni?'il catalogo prevede per la scheda un modello unico per entrambi i regimi':r==='R1+R2'&&s.multi&&!s.rs.has('R1+R2')?'il catalogo prevede per la scheda modelli distinti per regime':'';
+ return{r:r||'ND',src,why,sv,svs,svw,nt,ev};
+}
+const dnshRegTxt=g=>'Scheda '+g.num+' ('+g.f+(g.on>1?', sezione '+g.oi+' di '+g.on:'')+(g.pg&&g.pg.length?', p. '+g.pg.join(', '):'')+'): '+DR_LBL(g.r)+(g.sv?' – sottovariante '+g.sv+(g.svs!==g.src?' (da '+g.svs+')':''):'')+(g.src?' – da '+g.src:'')+(g.why?' – '+g.why:'')+(g.svw?' – '+g.svw:'')+(g.nt?' – '+g.nt:'')+(g.ev.length?' ['+g.ev.join('; ')+']':'');
 /* DTV-P5 · Schede DNSH dichiarate nell'attestazione applicabile (modello ministeriale: «le Schede individuate come attinenti all'intervento
    corrispondono a quelle di seguito indicate:») confrontate con le schede rilevate da dnshCount(). Solo informativo: nessun esito automatico.
    Lettura limitata alla sezione dell'elenco: dalla formula d'ingresso al punto successivo del modello (normativa ambientale, check-list ex ante,
@@ -2716,6 +2773,12 @@ function xlDncPres(e,raw,X){
  const cdL=[...new Set((C.cd||[]).map(x=>'S'+x.num))];if(cdL.length)o.push('Discordanza tra numero e denominazione della scheda ('+xlJ(cdL)+'). Verifica manuale.');
  const vsL=[...new Set((C.ver||[]).filter(v=>v.v==='STORICO').map(v=>'S'+v.num))];if(vsL.length)o.push('Modello DNSH di versione precedente riconosciuto ('+xlJ(vsL)+'). Versione applicabile da verificare.');
  const vdL=[...new Set((C.ver||[]).filter(v=>v.v==='ND'&&v.ev.length).map(v=>'S'+v.num))];if(vdL.length)o.push('Versione del modello DNSH non determinabile ('+xlJ(vdL)+'). Verifica manuale.');
+ /* DTV-P6d: regime o sottovariante ricavati dalle domande distintive; regime non determinabile per evidenze discordanti */
+ const rq=new Map,rd=new Set,sd=new Set;for(const g of C.rg||[]){const q=/domande/.test(g.src)&&g.src!=='etichetta e domande distintive'||g.svs==='domande distintive';
+  if(q){const k='S'+g.num,lb=(g.r==='ND'?'':g.r)+(g.sv?' '+g.sv:'');if(lb.trim())rq.set(k,[...new Set([...(rq.get(k)||[]),lb.trim()])])}if(/discordanti/.test(g.why))rd.add('S'+g.num);else if(/discordanti/.test(g.svw))sd.add('S'+g.num)}
+ if(rq.size)o.push([...rq].map(([k,L])=>k+' '+xlJ(L)+' riconosciut'+(L.length>1?'i':'o')+' dalle domande distintive'+(L.length>1?' (sezioni distinte)':'')).join('; ')+'.');
+ if(rd.size)o.push('Regime non determinabile ('+xlJ([...rd])+'): evidenze discordanti. Verifica manuale.');
+ if(sd.size)o.push('Sottovariante non determinabile ('+xlJ([...sd])+'): evidenze discordanti. Verifica manuale.');
  if(C.dup.length)o.push(C.dup.map(x=>xlS(x.lbl)+' presente in '+x.files.size+' file').join('; ')+'.');
  if(C.vd&&C.vd.length)o.push(C.vd.map(x=>xlS(x.lbl)+': '+xlJ([...new Set([...x.files].flatMap(f=>x.reg.get(f)))])+' in file distinti').join('; ')+'.');
  if(C.nid.length)o.push('Schede non identificate: '+C.nid.join('; ')+'. Verifica manuale.');
