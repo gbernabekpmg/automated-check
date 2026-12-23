@@ -2453,6 +2453,9 @@ function racDet(R){
 /* DTV-COI: varianti della famiglia coi riconosciute dal contenuto e dalla struttura (mai dal nome del file né dalle firme), solo informative.
    Esiti di presenza, CUP/CIG, firme, RUP/DEC e titolari effettivi invariati (decisione dell'utente): un'integrativa non sostituisce la principale,
    la dichiarazione GEF non vale come RUP/DEC, nessun ruolo attribuito ai firmatari, nessuna esenzione CUP/CIG per il modello GEF */
+/* Micro-patch A: esempi prestampati del modello tra parentesi («(es. RUP/DEC, ecc.)», «(es. DG/dirigente ufficio, ecc.)») esclusi prima di delimitare il ruolo,
+   anche con virgole e a capo all'interno; il ruolo compilato resta (anche «RUP/DEC» scritto dal dichiarante); campo vuoto → nessun ruolo */
+const ROLE_EX=s=>String(s||'').replace(/\(\s*es\.[^()]{0,160}\)/gi,' ');
 function coiRole(r){
  const t=RAC_LOW(r).replace(/\(es\.[^)]*\)/g,' ');if(!/[a-z]{3}/.test(t.replace(/\b(?:es|ecc)\b/g,'')))return'nr';
  const gef=/economico[ -]?finanziari|gestione economico|\bgef\b|\bsef\b/.test(t),rup=/\br\.? ?u\.? ?p\b|responsabile unico del (?:procedimento|progetto)/.test(t),dec=/\bd\.? ?e\.? ?c\b|direttore dell' ?esecuzione/.test(t);
@@ -2476,9 +2479,9 @@ function coiFile(x,C,G){
  if(iM||iR||/^.{0,300}dichiarazione integrativa/.test(h)){o.v=iM&&!iR?'intm':iR&&!iM?'intr':'int';
   o.ev.push(o.v==='intm'?'titolo «integrativa e ricognitiva» e rinvio alla dichiarazione già resa':o.v==='intr'?'titolo «integrativa delle attestazioni» e richiamo alle attestazioni originarie':'titolo di dichiarazione integrativa (modello non distinto)');
   const dm=t.match(/sottoscritta in data\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})/);o.ref=dm?dm[1]:/sottoscritta in data\s*_{2,}/.test(t)?'da compilare':'';
-  if(o.v!=='intm'){const rr=oT.match(/con il ruolo di\s*([^,;]{1,60})/i);if(rr)o.rt=rr[1].trim()}
+  if(o.v!=='intm'){const rr=ROLE_EX(oT).match(/con il ruolo di\s*([^,;]{1,60})/i);if(rr)o.rt=rr[1].trim()}
   o.rows=coiRows(x,C,G);return o}
- const pers=/conflitt\w* (?:di|d') ?interess\w* del personale/.test(h),strc=(t.match(/soggetto proponente\/realizzatore/g)||[]).length>=3||/denominazione incarico/.test(t),rm=oT.match(/con il ruolo di\s*([^,;]{1,160})/i);
+ const pers=/conflitt\w* (?:di|d') ?interess\w* del personale/.test(h),strc=(t.match(/soggetto proponente\/realizzatore/g)||[]).length>=3||/denominazione incarico/.test(t),rm=ROLE_EX(oT).match(/con il ruolo di\s*([^,;]{1,160})/i);
  if(!pers&&!strc){o.why=rm?'ruolo indicato, ma né titolo né struttura del modello':'né titolo, né struttura del modello riconoscibili';return o}
  o.ev.push(pers?'titolo del modello (personale impegnato)':'struttura del modello (incarichi e circostanze)');
  o.rt=rm?rm[1].replace(/\s+(?:nell'ambito|relativo al|relativamente|presso)\b.*$/i,'').replace(/\s+/g,' ').trim():'';
@@ -2527,7 +2530,7 @@ function rupDecl(){
  const rup=rupOf(up($('#cup').value)),coi=live().filter(x=>x.tipo==='coi'&&x.state==='letto'&&!x.scan),D=[];
  for(const d of coi){const T=d.text||'',ms=[...T.matchAll(DCL_RX)];
   ms.forEach((m,i)=>{if(!dclOk(m[1]))return;const w=T.slice(m.index,Math.min(ms[i+1]?ms[i+1].index:Infinity,m.index+800)),r=new Set;
-   for(const q of w.matchAll(/(?:con\s+il\s+ruolo\s+di|in\s+qualit\S*\s+di|quale)\s+(?=([^,;]{1,90}))/gi)){
+   for(const q of ROLE_EX(w).matchAll(/(?:con\s+il\s+ruolo\s+di|in\s+qualit\S*\s+di|quale)\s+(?=([^,;]{1,90}))/gi)){
     if(/\bR\.?\s?U\.?\s?P\b|responsabile\s+unico\s+del\s+(?:procedimento|progetto)/i.test(q[1]))r.add('RUP');
     if(/\bD\.?\s?E\.?\s?C\b|direttore\s+dell\W?\s?esecuzione/i.test(q[1]))r.add('DEC')}
    D.push({n:m[1].trim(),f:short(d.name),role:r.size===1?[...r][0]:r.size?'?':'',sig:sigMatch(m[1],d)})})}
