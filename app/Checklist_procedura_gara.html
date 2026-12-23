@@ -2635,6 +2635,29 @@ function teOld(T,r,m){
  for(const t of r.te)if(!t.cf)r.why.push('C.F. non rilevato per '+t.n+': nominativo incerto');
  if(!r.oe)r.why.push('operatore non rilevato nella frase dichiarativa');
  if(!r.te.length)r.st='insufficiente';return r}
+/* DTV-TES enti pubblici: «Comunicazione del dato sulla Titolarità effettiva per Enti pubblici» (Allegato 1). Modello senza criteri né opzioni:
+   i controlli strutturali del modello privato non si applicano; TE solo dal blocco «il/i titolare/i effettivo/i sono da individuarsi in»; il dichiarante
+   (e la qualità dichiarata) non diventa TE; nessuna deduzione di conformità o di appropriatezza del modello rispetto alla natura dell'operatore */
+const tePubIs=T=>/titolarita effettiva per enti pubblici/.test(T.slice(0,4000).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toLowerCase())&&!/Opzione\s*[1-4]\s*\)/i.test(T);
+const tePubV=v=>{v=String(v||'').replace(/[_.…]+/g,' ').replace(/\s+/g,' ').trim();return/[A-Za-zÀ-ÿ]{2}/.test(v)?v:''};
+function tePub(T,r,m){
+ const ci=T.search(/\bComunica\s+che\b/i),fr=m?T.slice(m.index,ci>m.index?ci:m.index+1200).replace(/\s+/g,' '):'';
+ if(r.dich){r.dich.q=tePubV((fr.match(/in\s+qualit\S*\s+di\s+(.{0,120}?)\s*(?:\(\s*es\.|\bdell['’]\s*(?:impresa|ente)|,)/i)||[])[1])}
+ /* operatore: «dell'impresa/ente …»; il campo «P.IVA/C.F.» è ambiguo e non viene usato come P.IVA */
+ const on=tePubV((fr.match(/dell['’]\s*(?:impresa\s*\/\s*ente|impresa|ente)\s+(.{2,100}?)\s*(?:,|\bP\.?\s?IVA\b|\bC\.?\s?F\b|\bcon sede\b)/i)||[])[1]);if(on)r.oe={n:on,piva:''};
+ const dt=(T.match(/Comunica\s+che\s+al\s*(\d{1,2}\s*[\/.-]\s*\d{1,2}\s*[\/.-]\s*\d{2,4})/i)||[])[1]||'';
+ const bi=T.search(/sono\s+da\s+individuarsi\s+in/i);
+ if(bi>=0){const rest=T.slice(bi),be=rest.search(/Con\s+riferimento\s+ai\s+titolari|si\s+allega|Luogo\s+e\s+data/i),B=be>0?rest.slice(0,be):rest.slice(0,1500);
+  teBlocks(B,false).forEach(p=>teAdd(r.te,{...p,src:'blocco dei titolari effettivi',unc:!p.cf}));
+  r.why.push('modello per enti pubblici: criteri e opzioni non previsti dal modello; appropriatezza del modello rispetto all\'operatore da verificare');
+  if(!r.te.length)r.why.push(/Cognome[\s_.…]*Nome/i.test(B)&&!/Cognome\s*[:.]?\s*[A-Za-zÀ-ÿ]{2}/i.test(B)?'modello per enti pubblici: campi del titolare effettivo non compilati (possibile carenza documentale)':'modello per enti pubblici: nominativi non rilevati automaticamente nel blocco dei titolari effettivi (limite di lettura): verificare il documento')}
+ else{teBlocks(T,true).forEach(p=>teAdd(r.te,{...p,src:'testo del documento'}));
+  r.why.push('modello per enti pubblici: blocco dei titolari effettivi non individuato (limite di lettura): nominativi da verificare');
+  if(!r.te.length)r.why.push('modello per enti pubblici: nominativi non rilevati automaticamente (limite di lettura): verificare il documento')}
+ r.why.push('dati del modello per enti pubblici: comunicazione al '+(dt||'data non rilevata')+'; qualità dichiarata: '+(r.dich&&r.dich.q?r.dich.q:'non rilevata'));
+ for(const t of r.te)if(!t.cf)r.why.push('C.F. non rilevato per '+t.n+': nominativo incerto');
+ if(!r.oe)r.why.push('operatore non rilevato nella frase dichiarativa');
+ if(!r.te.length)r.st='insufficiente';return r}
 /* Comunicazione del dato sulla titolarità effettiva */
 function teCom(d){
  const T=teTesCut(d.text||''),r={f:short(d.name),st:'ok',oe:null,dich:null,crit:'',te:[],why:[]};
@@ -2643,6 +2666,7 @@ function teCom(d){
  if(m){const w=T.slice(m.index,m.index+700),q=[["titolare dell'impresa individuale",/titolare\s+dell\W?\s?impresa\s+individuale/i],['legale rappresentante',/legale\s+rappresentante|rappresentante\s+legale/i]].map(([l,rx])=>{const i=w.search(rx);return i<0?null:[l,teMark(w,i)]}).filter(Boolean),on=q.filter(x=>x[1]===true);
   r.dich={n:m[1].trim(),cf:cfIn(T.slice(m.index,m.index+400)),q:on.length===1?on[0][0]:''}}
  if(teOldIs(T))return teOld(T,r,m);
+ if(tePubIs(T))return tePub(T,r,m);
  const rs=T.match(/Ragione\s+sociale\s*[:.]?\s*([^\n]*?)\s*(?:Sede\s+legale|\n|$)/i),nm=rs?rs[1].replace(/[_.…]{3,}.*$/,'').trim():'',pv=((rs?T.slice(rs.index,rs.index+500):'').match(/P\.?\s?IVA\D{0,20}(\d{11})/i)||[])[1]||'';
  if(/[A-Za-z0-9]{2}/.test(nm)||pv)r.oe={n:/[A-Za-z0-9]{2}/.test(nm)?nm:'',piva:pv};
  const C=[['assetto proprietario',/criterio\s+dell\W?\s?assetto\s+proprietario/i],['controllo',/criterio\s+del\s+controllo/i],['residuale',/criterio\s+residuale/i]].map(([l,rx])=>{const i=T.search(rx);return[l,i<0?undefined:teMark(T,i)]}),con=C.filter(x=>x[1]===true);
@@ -3263,7 +3287,9 @@ function xlDna(e,raw,X){
 }
 const XL_TEW=[[/^scelta delle opzioni non leggibile.*/,'opzioni non leggibili: nominativi da verificare'],[/^opzioni incompatibili selezionate.*/,'opzioni incompatibili: qualità di TE del dichiarante non attribuita'],[/^struttura delle opzioni non riconosciuta.*/,'struttura delle opzioni non riconosciuta: nominativi da verificare'],[/^nominativi compilati in un'opzione non selezionata.*/,'nominativi in un\'opzione non selezionata non considerati'],[/^nessun TE individuabile.*/,''],
  [/^modello precedente\/aziendale: criterio desunto.*/,'modello aziendale precedente; criterio desunto dall\'opzione compilata. Adeguatezza da verificare'],[/^modello precedente\/aziendale: Opzioni 1 e 2 entrambe.*/,'modello aziendale precedente; Opzioni 1 e 2 entrambe compilate: nominativi incerti. Adeguatezza da verificare'],
- [/^modello precedente\/aziendale: nessun nominativo.*/,'modello aziendale precedente: nessun TE rilevato automaticamente, verificare il documento'],[/^opzioni del modello precedente:.*/,''],[/^C\.F\. non rilevato per .*/,''],[/^operatore non rilevato nella frase dichiarativa$/,'']];
+ [/^modello precedente\/aziendale: nessun nominativo.*/,'modello aziendale precedente: nessun TE rilevato automaticamente, verificare il documento'],[/^opzioni del modello precedente:.*/,''],
+ [/^modello per enti pubblici: criteri e opzioni non previsti.*/,'modello per enti pubblici. Appropriatezza da verificare'],[/^modello per enti pubblici: campi del titolare effettivo non compilati.*/,'campi TE non compilati: possibile carenza, verificare'],
+ [/^modello per enti pubblici: nominativi non rilevati automaticamente.*/,'nominativi non rilevati automaticamente (limite di lettura): verificare il documento'],[/^modello per enti pubblici: blocco dei titolari effettivi non individuato.*/,'blocco TE non individuato (limite di lettura): nominativi da verificare'],[/^dati del modello per enti pubblici:.*/,''],[/^C\.F\. non rilevato per .*/,''],[/^operatore non rilevato nella frase dichiarativa$/,'']];
 const xlTeW=a=>a.map(w=>{for(const[re,s]of XL_TEW)if(re.test(w))return s;return w}).filter(Boolean);
 /* Comunicazione sulla titolarità effettiva */
 function xlTes(e,raw,X){
