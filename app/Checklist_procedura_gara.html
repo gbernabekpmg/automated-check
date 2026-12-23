@@ -1268,8 +1268,22 @@ function chkGara(d){
   else if(s2&&!s1)r={t:'c52',w:'tipologia dalla struttura della checklist e dalle sezioni di adesione a contratto/convenzione, senza titolo completo del modello'+lim};
   else if(st>=3)r={t:'',w:s1?'struttura della checklist con sezioni di entrambi i modelli: tipologia da scegliere manualmente':'struttura della checklist 5.1/5.2 senza elementi distintivi: tipologia da scegliere manualmente'}}
  d.cg=r;return r?r.t:null}
+/* DTV-ReGiS: attestazione delle verifiche effettuate generata da ReGiS (sezione «Procedure di aggiudicazione», tipologia att).
+   Intestazione («*** REGIS ***», «Attestazione delle verifiche effettuate»), sezioni anagrafiche (Misura, Procedura di attivazione, Progetto, Procedura di scelta
+   del contraente) e formula sulla procedura caricata su ReGiS. Le sette aree di controllo elencate (RAC, TE, conflitti, condizionalità, requisiti, DNSH, principi)
+   non rendono il documento una di quelle attestazioni né le soddisfano. Riconoscere il modello non attesta conformità né compilazione; il campo «Firma» non è firma digitale.
+   Evidenze insufficienti → null (regole preesistenti) */
+const RG_S=[/anagrafica misura/,/anagrafica procedura di attivazione/,/anagrafica progetto/,/anagrafica procedura di scelta del contraente/];
+function regisAtt(d){
+ const n=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").replace(/[*]+/g,' ').replace(/\s+/g,' ').toLowerCase();
+ const h=n(d.head).slice(0,1500),t=n((d.text||d.head||'').slice(0,20000));
+ const T=/\bregis\b/.test(h)&&/attestazione delle verifiche effettuate/.test(h),S=RG_S.filter(r=>r.test(t)).length,F=/caricata sul sistema informativo regis|procedura di scelta del contraente sopra citata/.test(t)&&/\battesta\b/.test(t);
+ d.rg=null;if(!(T&&(S>=2||F)||!T&&S>=3&&F))return null;
+ d.rg='tipologia da '+(T?'intestazione ReGiS («Attestazione delle verifiche effettuate»)':'struttura ReGiS senza intestazione estratta')+(S?', '+S+' sezioni anagrafiche':'')+(F?' e formula sulla procedura caricata su ReGiS':'')+'; aree di controllo citate non considerate come altre attestazioni'+(/\bfirma ?:/.test(t)?'; campo testuale «Firma» non considerato firma digitale':'')+'; compilazione non verificata';
+ return'att'}
 function classify(d){
  if(/ricevut/i.test(d.name.split('/').pop()))return'altro';
+ const r=regisAtt(d);if(r)return r;
  const g=chkGara(d);if(g!==null)return g;
  const c=byText(d);if(c!==null)return c;
  const x=special(d);if(x)return x;
@@ -1395,11 +1409,11 @@ function unsApply(P){for(const d of CL.docs){const U=unsF(d.id),pid=d.id+'.pres'
   else P[pid].n=(P[pid].n?P[pid].n+'\n':'')+(F.length?'Presente anche un file della stessa tipologia in formato non supportato ('+unsFm(U)+'), non analizzato: nessun esito aggiuntivo.':'File candidato presente in formato non supportato ('+unsFm(U)+'): non analizzato. Richiedere PDF, anche firmato digitalmente.')+UNS_EV+U.map(unsEv).join(' · ')}}
 const CG_EV='Riconoscimento della checklist (dettaglio): ',AT_EV='Riconoscimento dell\'attestazione (dettaglio): ';
 /* DTV-ATT: evidenza del riconoscimento di obb, dop, con, req e pri solo nel Dettaglio note (nessuna nota positiva aggiuntiva nell'Excel) */
-function atApply(P){for(const id of['obb','dop','con','req','pri']){const pid=id+'.pres',F=live().filter(x=>x.tipo===id&&x.state!=='errore');if(!P[pid])continue;
+function atApply(P){for(const id of['obb','dop','con','req','pri','att']){const pid=id+'.pres',F=live().filter(x=>x.tipo===id&&x.state!=='errore');if(!P[pid])continue;
   /* file con elementi di più tipologie, non ancora classificato dall'operatore: assenza non certa → esito vuoto (verifica manuale), mai ✓ automatico */
   if(!F.length){const A=live().filter(x=>!x.tipo&&x.state!=='errore'&&x.atk&&x.atk.t===''&&x.atk.k.includes(id));
    if(A.length&&P[pid].e==='✗')P[pid]={e:'',n:'Possibile attestazione in un file con elementi di più tipologie: tipologia da confermare manualmente.\n'+AT_EV+A.map(x=>short(x.name)+': '+x.atk.w).join(' · ')};continue}
-  P[pid].n=(P[pid].n?P[pid].n+'\n':'')+AT_EV+F.map(x=>short(x.name)+': '+(x.scan?'documento scansionato: tipologia non verificata sul contenuto':x.atk&&x.atk.t===x.tipo?x.atk.w:x.atk&&x.atk.t===''?'tipologia assegnata manualmente ('+x.atk.w.replace(/: tipologia da scegliere manualmente$/,'')+')':'tipologia dal nome del file, dall\'intestazione o assegnata manualmente; struttura del modello non riconosciuta')).join(' · ')}}
+  P[pid].n=(P[pid].n?P[pid].n+'\n':'')+AT_EV+F.map(x=>short(x.name)+': '+(x.scan?'documento scansionato: tipologia non verificata sul contenuto':id==='att'?(x.rg&&x.tipo==='att'?x.rg:'tipologia dal nome del file, dall\'intestazione o assegnata manualmente; struttura ReGiS non riconosciuta'):x.atk&&x.atk.t===x.tipo?x.atk.w:x.atk&&x.atk.t===''?'tipologia assegnata manualmente ('+x.atk.w.replace(/: tipologia da scegliere manualmente$/,'')+')':'tipologia dal nome del file, dall\'intestazione o assegnata manualmente; struttura del modello non riconosciuta')).join(' · ')}}
 function propose(){
  const P={},M={},cup=up($('#cup').value),cig=up($('#cig').value),rup=rupOf(cup),RD=rupDecl(),dr=RD.dr;
  const set=(id,e,n='')=>{P[id]={e,n}};
