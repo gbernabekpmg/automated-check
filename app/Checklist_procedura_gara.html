@@ -1354,7 +1354,13 @@ function propose(){
      else if(F.length>1)q.push(o.length?k+' diverso: atteso '+G+', rilevato '+o.join(', '):k+' '+G+' non rilevato')}
     if(q.length)R6.push(f+': '+q.join('; '))}
    const id=d.id+(cup?'.cup':'.cig');if(R6.length&&P[id])P[id].n=(P[id].n?P[id].n+'\n':'')+'Dettaglio CUP/CIG per file:\n'+R6.map(x=>'– '+x).join('\n')}
-  if(d.ck.includes('firma')){
+  /* DTV-RAC firma: firme per documento, senza somma tra file, senza numero atteso e senza esito negativo per la sola assenza del RUP;
+     ✗ solo per impronta non coincidente, altrimenti verifica manuale. Numero, ruoli e adeguatezza dei firmatari restano all'operatore */
+  if(d.id==='rac'&&d.ck.includes('firma')){const RS=racSigs(F,rup);
+   set('rac.firma',RS.some(x=>x.ko.length)?'✗':'',racSigDet(RS));
+   if(sigs.length)parts.push('Firme: '+sigs.map(s=>s.who+(s.ok===true?' ✓':s.ok===false?' ✗':'')).join('; '));
+  }
+  if(d.ck.includes('firma')&&d.id!=='rac'){
    const bad=sigs.filter(s=>s.ok===false),need=EXP[d.id]||1,wantRup=/\bRUP\b/.test(d.fir)&&!!rup;
    const rupSig=wantRup&&F.some(x=>sigMatch(rup,x)),rupTxt=wantRup&&txt.some(x=>nameIn(rup,toks(x)));
    const rdSig=wantRup&&!rupSig&&!!dr&&F.some(x=>sigMatch(dr,x));
@@ -2417,6 +2423,24 @@ function racInfo(){const F=live().filter(x=>x.tipo==='rac'&&x.state!=='errore');
   /* firmatario e dichiarante: confronto solo per nominativo, senza attribuire ruoli */
   o.sd=o.dich&&o.who.length?(o.who.some(w=>sameName(w,o.dich))?'si':'no'):'';
   return o})}
+/* DTV-RAC firma: dati per file (firme, marche temporali, firmatari non identificati, integrità); il RUP da elenco solo come informazione */
+function racSigs(F,rup){
+ const L=F.map(x=>({x,o:racFile(x)})),key=o=>o.v==='comp'?(/^altro: /.test(o.comp[0])?o.comp[0].slice(7):o.comp[0]):o.v==='unica'?'unica':o.v==='dg'?'DG':'',cnt={};
+ for(const{o}of L){const k=key(o);if(k)cnt[k]=(cnt[k]||0)+1}
+ return L.map(({x,o})=>{const sg=x.sigs.filter(s=>s.kind!=='Marca temporale'),k=key(o),cw=w=>String(w||'motivo non indicato').replace(/^impronta diversa:\s*/,'').replace(/:\s*integrità non verificabile qui$/,'');
+  return{f:short(x.name),lab:k&&cnt[k]===1&&F.length>1?k:short(x.name),n:sg.length,kinds:[...new Set(sg.map(s=>s.kind))],
+   who:[...new Set(sg.filter(xlIdf).map(xlCn))],un:sg.filter(s=>!xlIdf(s)).length,ok:sg.filter(s=>s.ok===true).length,
+   ko:[...new Set(sg.filter(s=>s.ok===false).map(s=>cw(s.why)))],nko:sg.filter(s=>s.ok===false).length,
+   nd:[...new Set(sg.filter(s=>s.ok!==true&&s.ok!==false).map(s=>cw(s.why)))],nnd:sg.filter(s=>s.ok!==true&&s.ok!==false).length,
+   ts:x.sigs.length-sg.length,chk:!sg.length&&(x.sigChk||x.chk||x.state!=='letto')?(x.sigMsg||'verifica non eseguibile'):'',
+   rup:rup?(sg.some(s=>xlIdf(s)&&nameIn(rup,new Set(nrm(xlCn(s)))))?'si':'no'):''}})}
+function racSigDet(RS){
+ return'Firme rilevate per documento (non sommate tra documenti; numero, ruoli e adeguatezza dei firmatari da verificare a cura dell\'operatore; nessun ruolo attribuito ai firmatari):\n'+RS.map(r=>'– '+r.f+': '
+  +(r.n?r.n+' firm'+(r.n===1?'a':'e')+' digital'+(r.n===1?'e':'i')+' ('+r.kinds.join(', ')+')'+(r.who.length?', firmatari identificati: '+r.who.join('; '):'')+(r.un?', '+r.un+' con firmatario non identificato':'')
+   +'; integrità (solo impronta, '+XL_LIM+'): '+[r.ok&&'impronta coincidente in '+r.ok,r.nko&&'impronta non coincidente in '+r.nko+' ('+r.ko.join('; ')+')',r.nnd&&'integrità non determinabile in '+r.nnd+' ('+r.nd.join('; ')+')'].filter(Boolean).join('; ')
+   :r.chk?'verifica della firma digitale non eseguibile ('+r.chk+')':'nessuna firma digitale rilevata (non esclude una firma autografa)')
+  +(r.ts?'; '+r.ts+' marc'+(r.ts===1?'a':'he')+' temporal'+(r.ts===1?'e':'i')+' (non conteggiat'+(r.ts===1?'a':'e')+' come firma)':'')
+  +(r.rup==='si'?'; RUP da elenco tra i firmatari identificati (informativo)':r.rup==='no'&&r.n?'; RUP da elenco non tra i firmatari identificati (informativo, nessun esito)':'')).join('\n')}
 const RAC_LBL=o=>o.v==='unica'?'attestazione unica':o.v==='dg'?'attestazione riepilogativa del DG':o.v==='comp'?(/^altro: /.test(o.comp[0])?'attestazione di competenza ('+o.comp[0].slice(7)+')':'attestazione di competenza '+o.comp[0]+(o.comp[0]==='DEC/DL'?', ruolo da verificare':'')):o.v==='amb'?'variante ambigua ('+o.comp.join(', ')+')':'variante non determinabile';
 function racDet(R){
  return'Varianti RAC riconosciute dal contenuto (non dal nome del file né dalle firme; conformità, completezza e adeguatezza dei firmatari da verificare a cura dell\'operatore):\n'+R.map(o=>'– '+o.f+': '+RAC_LBL(o)+(o.why?' ('+o.why+')':'')+(o.ev.length?'; evidenza: '+o.ev.join('; '):'')
@@ -3151,6 +3175,23 @@ function xlCoiTe(e,raw,X){
 }
 /* nota operativa: generatore strutturato per famiglia, altrimenti xlNote sulla nota originale; s = generata da dati strutturati */
 /* DTV-RAC: nota operativa delle varianti; firme solo se più file e solo come presenza per file (conteggi e integrità nella riga Firma e nel Dettaglio) */
+/* DTV-RAC firma: nota operativa; integrità separata dall'adeguatezza dei firmatari (sempre da verificare) */
+function xlFirmaRac(){
+ const F=live().filter(x=>x.tipo==='rac'&&x.state!=='errore');if(!F.length)return null;
+ const RS=racSigs(F,''),one=F.length===1,o=[],sgF=F.filter(x=>x.sigs.some(s=>s.kind!=='Marca temporale')),lb=r=>r.lab;
+ const why0=r=>r.chk?'verifica della firma digitale non eseguibile':r.ts?'solo marca temporale, nessuna firma digitale':'nessuna firma digitale';
+ if(one){const r=RS[0];
+  if(!r.n)o.push(xlCap(why0(r))+'.'+(r.chk?' Verificare la firma.':' Verificare firma autografa e documento d\'identità.'));
+  else o.push(xlPl(r.n,'firma digitale','firme digitali')+(r.un?' ('+(r.un===r.n?'firmatario non identificato':r.un+' con firmatario non identificato')+')':'')+'.')}
+ else{const w=RS.filter(r=>r.n);
+  if(w.length)o.push('Firme per documento: '+w.map(r=>lb(r)+' '+r.n+(r.un?' ('+(r.un===r.n?'firmatario non identificato':r.un+' con firmatario non identificato')+')':'')).join(', ')+'.');
+  const z=RS.filter(r=>!r.n);
+  if(z.length===RS.length)o.push('Nessuna firma digitale nei documenti. Verificare firma autografa e documento d\'identità.');
+  else for(const r of z)o.push(lb(r)+': '+why0(r)+'.'+(r.chk?' Verificare la firma.':' Verificare firma autografa e documento d\'identità.'))}
+ if(sgF.length)o.push(xlInteg(sgF,one));
+ if(RS.some(r=>r.n))o.push('Firmatari da verificare.');
+ return o.filter(Boolean).join(' ');
+}
 function xlRac(){
  const R=racInfo();if(!R.length)return null;
  const L=o=>xlCap(RAC_LBL(o)),one=R.length===1,o=[];
@@ -3176,6 +3217,7 @@ function xlBrief(id,e,raw,X,ctx){
  const[di,k]=id.split('.'),d=CL.docs.find(x=>x.id===di);let b=null;
  try{
   if(k==='firma'&&di==='dnc'&&raw)b=xlFirmaDnc(e,raw,X);
+  else if(k==='firma'&&di==='rac'&&raw&&/^Firme rilevate per documento/.test(raw))b=xlFirmaRac();
   else if(k==='firma'&&(raw||e))b=xlFirma(d,e,raw,X);
   else if(di==='dnc'&&(k==='cup'||k==='cig')&&raw)b=xlCodeDnc(id,e,raw,X);
   else if(id==='dnc.pres'&&raw)b=xlDncPres(e,raw,X);
